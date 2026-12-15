@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_mat_rotation()
 	_test_names_and_logos()
 	_test_fx_and_cards()
+	_test_old_rotate_key_ignored()
 	print("통과 %d / 실패 %d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -120,3 +121,19 @@ func _test_fx_and_cards() -> void:
 	check("고르면 selected", card.selected, true)
 	card.free()
 	check("목소리 파일 없으면 빈 글자", g.voice_path(), "")
+
+
+func _test_old_rotate_key_ignored() -> void:
+	# 예전 키(mat_rotate_180)가 저장돼 있어도 새 기본값(안 돌림)을 덮어쓰지 않아요
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_rotkey_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
+	SettingsStore.configure(tmp.path_join("settings"), tmp.path_join("user"))   # 진짜 설정 파일을 건드리지 않게
+	SettingsStore.set_values("display", {"mat_rotate_180": true})
+	var d := DisplaySettings.new()
+	d.load_saved()
+	check("예전 매트 돌리기 키는 무시", d.mat_rotate_180, false)
+	d.mat_rotate_180 = true
+	d.save()
+	var d2 := DisplaySettings.new()
+	d2.load_saved()
+	check("새 키는 저장·복원", d2.mat_rotate_180, true)
+	SettingsStore.reset()

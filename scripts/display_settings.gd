@@ -43,7 +43,8 @@ func load_saved() -> void:
 	mat_screen = int(SettingsStore.get_value("display", "mat_screen", mat_screen))
 	main_screen = int(SettingsStore.get_value("display", "main_screen", main_screen))
 	test_mode = bool(SettingsStore.get_value("display", "test_mode", test_mode))
-	mat_rotate_180 = bool(SettingsStore.get_value("display", "mat_rotate_180", mat_rotate_180))
+	# 키 이름을 바꿨어요(mat_rotate): 기본 방향을 180도 뒤집기 전에 저장된 예전 값(mat_rotate_180)은 무시해요.
+	mat_rotate_180 = bool(SettingsStore.get_value("display", "mat_rotate", mat_rotate_180))
 	mat_full_window = bool(SettingsStore.get_value("display", "mat_full_window", mat_full_window))
 	show_info = bool(SettingsStore.get_value("display", "show_info", show_info))
 	align_trapezoid = bool(SettingsStore.get_value("display", "align_trapezoid", align_trapezoid))
@@ -135,7 +136,7 @@ func save() -> void:
 		"mat_screen": mat_screen,
 		"main_screen": main_screen,
 		"test_mode": test_mode,
-		"mat_rotate_180": mat_rotate_180,
+		"mat_rotate": mat_rotate_180,
 		"mat_full_window": mat_full_window,
 		"show_info": show_info,
 		"align_trapezoid": align_trapezoid,
