@@ -74,6 +74,8 @@ func _test_mat_rotation() -> void:
 	# 게임 매트(볼링·다트)와 같은 방향: 기본이 180도, 설정을 켜면 한 번 더 돌아서 0도
 	check("매트 180도 켜면 그림 방향 그대로", is_equal_approx(mat.rotation, 0.0), true)
 	mat.set_rotated(false)
+	var sp := MatView.start_point_in_picture()
+	check("출발 원 자리: 왼쪽 끝, 세로 가운데", sp.x < 300.0 and absf(sp.y - 540.0) < 10.0, true)
 	check("끄면 게임 매트 방향(180도)", is_equal_approx(mat.rotation, PI), true)
 	mat.free()
 
