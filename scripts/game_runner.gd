@@ -7,7 +7,7 @@ signal failed(info: GameInfo)
 ## quick = 3초 안에 바로 꺼졌어요 (파일이 이상할 수 있어요)
 signal finished(info: GameInfo, seconds: float, quick: bool)
 
-const CHECK_EVERY := 0.5
+const CHECK_EVERY := 0.2
 const QUICK_SECONDS := 3.0
 
 var stats: PlayStats
