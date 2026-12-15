@@ -39,6 +39,29 @@ func count(id: String) -> int:
 	return int(data.get(id, {}).get("count", 0))
 
 
+## since(unix) 이후로 켠 횟수
+func count_since(id: String, since: int) -> int:
+	var n := 0
+	for t in data.get(id, {}).get("times", []):
+		if int(t) >= since:
+			n += 1
+	return n
+
+
+## 마지막으로 한 순서대로 게임 id (가장 최근이 앞)
+func recent_ids(limit: int) -> Array[String]:
+	var pairs: Array = []
+	for id in data:
+		pairs.append([int(data[id].get("last", 0)), str(id)])
+	pairs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var out: Array[String] = []
+	for p in pairs:
+		if out.size() >= limit:
+			break
+		out.append(p[1])
+	return out
+
+
 func save() -> void:
 	if path == "":
 		return

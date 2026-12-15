@@ -124,7 +124,35 @@ func _capture(dir: String) -> void:
 	for key in wins:
 		var img: Image = (wins[key] as Window).get_texture().get_image()
 		img.save_png(dir.path_join("%s.png" % key))
+	await _capture_touch_states(dir)
 	get_tree().quit()
+
+
+## 개발용: 터치 화면의 여러 모습(탭, 인원 창, 초성 창)을 차례로 저장해요.
+func _capture_touch_states(dir: String) -> void:
+	var save := func(file: String) -> void:
+		await get_tree().create_timer(0.6).timeout
+		touch_window.get_texture().get_image().save_png(dir.path_join(file))
+	touch._on_tab(GameFilter.POPULAR)
+	await save.call("3_touch_tab_popular.png")
+	touch._on_tab("sports")
+	await save.call("3_touch_tab_sports.png")
+	touch._on_tab(GameFilter.ALL)
+	touch._open_players()
+	await save.call("3_touch_players_picker.png")
+	for c in touch.get_children():
+		if c is PlayersPicker:
+			c.picked.emit(3)
+			c.queue_free()
+	await save.call("3_touch_players3.png")
+	touch._open_search()
+	for c in touch.get_children():
+		if c is ChosungSearch:
+			c._update_query("ㄱ")
+	await save.call("3_touch_search.png")
+	for c in touch.get_children():
+		if c is ChosungSearch:
+			c.queue_free()
 
 
 # ================== 게임 도서관 ==================
@@ -133,11 +161,21 @@ func load_games() -> void:
 	library.scan(GameLibrary.default_roots(), SettingsStore.location().path_join(GameLibrary.INDEX_NAME))
 	for problem in library.problems:
 		LauncherLog.line("못 쓰는 게임: " + problem)
+	touch.categories = CategoryStore.load_all()
+	CardView.category_colors = CategoryStore.colors(touch.categories)
+	touch.stats = stats
+	_reload_featured(false)
 	touch.set_games(library.games)
 	print("[런처] 게임 %d개 (못 쓰는 게임 %d개, 새로 읽은 것 %d개)" % [library.games.size(), library.problems.size(), library.reread])
 
 
 # ================== 게임 켜기 / 돌아오기 ==================
+
+func _reload_featured(redraw := true) -> void:
+	touch.featured = SettingsStore.get_value("launcher", "featured", [])
+	if redraw:
+		touch.refresh()
+
 
 func _on_game_started(_info: GameInfo) -> void:
 	mat_window.hide()
@@ -156,7 +194,7 @@ func _on_game_finished(_info: GameInfo, _seconds: float, quick: bool) -> void:
 	OS.low_processor_usage_mode = false
 	apply_layout()
 	get_window().grab_focus()
-	touch.clear_selection()
+	touch.refresh()   # 방금 한 게임이 🕘최근·🔥인기에 들어가요
 	monitor.clear()
 	if quick:
 		touch.show_notice("게임이 바로 꺼졌어요. 파일을 확인해 주세요", 8.0)
@@ -195,7 +233,8 @@ func open_settings() -> void:
 	display.load_saved()
 	var menu := SettingsMenu.new()
 	menu.name = "SettingsMenu"
-	menu.setup(display)
+	menu.setup(display, library.games)
+	menu.featured_changed.connect(_reload_featured)
 	menu.saved.connect(apply_layout)
 	add_child(menu)
 	menu.position = DisplayServer.screen_get_position(display.fixed_for(DisplayServer.get_screen_count()).main_screen) + Vector2i(100, 100)

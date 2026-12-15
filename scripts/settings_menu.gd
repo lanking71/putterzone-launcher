@@ -3,8 +3,10 @@ extends Window
 ## F2 화면 설정 창. 어느 모니터에 어느 화면을 띄울지 골라요. 버튼은 손가락으로 누르기 쉽게 크게 만들었어요.
 
 signal saved
+signal featured_changed
 
 var _display: DisplaySettings
+var _games: Array[GameInfo] = []
 var _mat_pick: OptionButton
 var _main_pick: OptionButton
 var _touch_pick: OptionButton
@@ -13,10 +15,11 @@ var _rotate_check: CheckButton
 var _summary: Label
 
 
-func setup(display: DisplaySettings) -> void:
+func setup(display: DisplaySettings, games: Array[GameInfo] = []) -> void:
 	_display = display
+	_games = games
 	title = "화면 설정"
-	size = Vector2i(1000, 860)
+	size = Vector2i(1000, 960)
 	wrap_controls = false
 	exclusive = false
 	close_requested.connect(hide_and_free)
@@ -51,6 +54,8 @@ func _build() -> void:
 	_rotate_check.add_theme_font_size_override("font_size", 26)
 	_rotate_check.custom_minimum_size.y = 70
 	box.add_child(_rotate_check)
+	var featured_btn := _button("⭐ 추천 게임 고르기", _open_featured)
+	box.add_child(featured_btn)
 	_summary = _text("", 22)
 	box.add_child(_summary)
 	var row := HBoxContainer.new()
@@ -117,6 +122,15 @@ func _load_into_widgets() -> void:
 	_test_check.button_pressed = _display.test_mode
 	_rotate_check.button_pressed = _display.mat_rotate_180
 	_summary.text = _display.summary(DisplayServer.get_screen_count())
+
+
+func _open_featured() -> void:
+	var picker := FeaturedPicker.new()
+	picker.setup(_games, SettingsStore.get_value("launcher", "featured", []))
+	picker.saved.connect(func(_ids: Array) -> void: featured_changed.emit())
+	add_child(picker)
+	picker.position = position + Vector2i(60, 60)
+	picker.show()
 
 
 func _on_reset() -> void:

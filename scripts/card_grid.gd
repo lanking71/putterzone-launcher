@@ -20,18 +20,18 @@ var _press_pos := Vector2.ZERO
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(1920, 940)
-	size = Vector2(1920, 940)
+	custom_minimum_size = Vector2(1920, 740)
+	size = Vector2(1920, 740)
 	_page_box = Control.new()
 	_page_box.position = Vector2(180, 0)
 	_page_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page_box)
-	_prev = _arrow("◀", Vector2(20, 330))
-	_next = _arrow("▶", Vector2(1920 - 20 - 130, 330))
+	_prev = _arrow("◀", Vector2(20, 260))
+	_next = _arrow("▶", Vector2(1920 - 20 - 130, 260))
 	_prev.pressed.connect(func() -> void: set_page(page - 1))
 	_next.pressed.connect(func() -> void: set_page(page + 1))
 	_dots = Label.new()
-	_dots.position = Vector2(0, 800)
+	_dots.position = Vector2(0, 705)
 	_dots.size = Vector2(1920, 60)
 	_dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dots.add_theme_font_size_override("font_size", 36)

@@ -5,7 +5,9 @@ extends Control
 
 signal tapped(info: GameInfo)
 
-const CARD_SIZE := Vector2(360, 380)
+const CARD_SIZE := Vector2(360, 340)
+## 분류 id → 색 (categories.json). 없는 분류는 이름으로 정한 색.
+static var category_colors := {}
 
 var info: GameInfo
 var _press_pos := Vector2.ZERO
@@ -36,6 +38,7 @@ func setup(game: GameInfo) -> void:
 		var big := _label(info.game_name, 64, Color.WHITE)
 		big.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		big.offset_bottom = -90
+		big.add_theme_font_size_override("font_size", 56)
 		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		big.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -80,6 +83,8 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 
 ## 분류 이름으로 정한 색 (같은 분류는 늘 같은 색)
 static func _color_for(key: String) -> Color:
+	if category_colors.has(key):
+		return category_colors[key]
 	return Color.from_hsv(float(key.hash() % 360) / 360.0, 0.55, 0.72)
 
 
