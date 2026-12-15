@@ -52,6 +52,11 @@ paths=["D:/seotda_release", "D:/darts_release", "D:/bowling_release", "D:/fake_g
 - 폴더 안에 `game.json` 이 있으면 그 폴더가 게임 1개예요.
 - 없으면 그 폴더 안의 하위 폴더들을 게임으로 봐요. (가짜 게임 200개 폴더를 통째로 적을 수 있어요)
 
+## 게임 쪽 규칙과 검사
+
+- 게임이 지킬 규칙(🏠 버튼, 3분 자동 종료, 끄는 순서, 폴더 모양): `docs/GAME_SIDE.md`
+- game.json 검사: `python tools/check_game_json.py D:/bowling_release` (게임 저장소에 복사해서 써요)
+
 ## 켜는 방법
 
 런처는 `exe --from-launcher` 쪽지와 함께 게임을 켜요. 개발용으로 exe 이름이 `.cmd` / `.bat` 이면 `cmd.exe /c` 로 켜요.

@@ -60,6 +60,21 @@ func _initialize() -> void:
 		await create_timer(0.1).timeout
 	check("바로 꺼짐 알림", events, ["켜짐 quick_game", "꺼짐 quick_game 바로=true"])
 
+	# 게임이 받는 쪽지: 런처가 "--from-launcher" 를 붙여서 켜는지 (게임 쪽 launcher_link 가 이걸 봐요)
+	events.clear()
+	# (한글이 든 폴더는 cmd 가 못 읽어서, 영어 이름 임시 폴더에 적어요)
+	var args_file := OS.get_environment("TEMP").replace("\\", "/").path_join("launcher_args_test.txt")
+	DirAccess.remove_absolute(args_file)
+	var echo := _make(tmp.path_join("echo"), "echo_game", "@echo off\r\necho %* > \"%TEMP%\\launcher_args_test.txt\"\r\nping -n 3 127.0.0.1 >nul\r\n")
+	runner.launch(echo)
+	for i in range(100):
+		if not runner.is_running():
+			break
+		await create_timer(0.1).timeout
+	var got := FileAccess.get_file_as_string(args_file)
+	check("게임이 쪽지를 받음", got.contains("-- --from-launcher"), true)
+	DirAccess.remove_absolute(args_file)
+
 	# 켤 수 없는 프로그램
 	events.clear()
 	var bad := _make(tmp.path_join("bad"), "bad_game", "not a program", "bad.exe")

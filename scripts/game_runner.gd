@@ -65,9 +65,10 @@ func _process(delta: float) -> void:
 func _end() -> void:
 	var seconds := Time.get_ticks_msec() / 1000.0 - _started_at
 	var info := current
+	var code := OS.get_process_exit_code(pid)   # 0 = 잘 끝남. 3초 안에 꺼졌을 때 이유를 찾는 단서예요
 	pid = -1
 	current = null
 	set_process(false)
 	var quick := seconds < QUICK_SECONDS
-	LauncherLog.line("%s  꺼짐 (%.1f분 했어요%s)" % [info.id, seconds / 60.0, ", 바로 꺼짐" if quick else ""])
+	LauncherLog.line("%s  꺼짐 (%.1f분 했어요, 종료 코드 %d%s)" % [info.id, seconds / 60.0, code, ", 바로 꺼짐" if quick else ""])
 	finished.emit(info, seconds, quick)
