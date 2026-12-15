@@ -46,6 +46,7 @@ func _ready() -> void:
 	var tex := ScreenViews.logo(true)
 	if tex:
 		add_child(ScreenViews.picture(tex, Vector2(50, 10), Vector2(90, 90)))
+	add_child(ScreenViews.wordmark_plate(Vector2(700, 14), Vector2(400, 84)))
 	_players_btn = _top_button("👥 인원", Vector2(1160, 18), Vector2(340, 80), _open_players)
 	_search_btn = _top_button("🔍 찾기", Vector2(1520, 18), Vector2(350, 80), _open_search)
 	tabs = CategoryTabs.new()

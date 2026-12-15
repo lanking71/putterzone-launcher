@@ -22,7 +22,7 @@ var _hold_label: Label
 func _ready() -> void:
 	get_tree().auto_accept_quit = false  # Alt+F4, 창 닫기로는 안 꺼져요
 	var root_window := get_window()
-	root_window.title = "퍼터존 게임 천국 - 2번 큰 모니터"
+	root_window.title = ScreenViews.window_title("2번 큰 모니터")
 	monitor = MonitorView.new()
 	root_window.add_child.call_deferred(monitor)
 	_hold_label = Label.new()
@@ -32,8 +32,8 @@ func _ready() -> void:
 	root_window.add_child.call_deferred(_hold_label)
 	touch = TouchScreen.new()
 	mat_view = MatView.new()
-	mat_window = _make_window("퍼터존 게임 천국 - 1번 매트", mat_view)
-	touch_window = _make_window("퍼터존 게임 천국 - 3번 터치", touch)
+	mat_window = _make_window(ScreenViews.window_title("1번 매트"), mat_view)
+	touch_window = _make_window(ScreenViews.window_title("3번 터치"), touch)
 	root_window.window_input.connect(_on_window_input)
 	stats.load_from(PlayStats.default_path())
 	runner.stats = stats

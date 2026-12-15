@@ -7,7 +7,7 @@
 ## 지시서 (Claude Code 에 붙여 넣기)
 
 ```
-이 하네스(golf-game-template)로 만드는 모든 게임이 런처 "퍼터존 게임 천국"에서 켜질 수 있게 해 줘.
+이 하네스(golf-game-template)로 만드는 모든 게임이 런처 "퍼트존 퍼팅 천국"에서 켜질 수 있게 해 줘.
 설명은 초등학생도 알 수 있게 아주 쉬운 한국어로 해 줘.
 먼저 읽어: D:\무한테크프로젝트_1\Game\launcher\docs\GAME_SIDE.md 와 docs\GAME_JSON.md (규칙은 거기 그대로).
 런처는 게임을 `게임.exe -- --from-launcher` 로 켜고, 게임 프로세스가 끝나면 돌아와. 게임은 끄기만 하면 돼.

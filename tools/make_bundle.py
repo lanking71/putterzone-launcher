@@ -12,7 +12,7 @@
  2. D:/*_release 폴더 중 game.json 이 있는 것을 **자동으로** 찾아요 (게임 이름을 여기 적지 않아요).
     game.json 이 없는 *_release 폴더는 "건너뜀"이라고 알려 줘요.
  3. 찾은 게임을 모두 check_game_json.py --strict 로 검사. 하나라도 틀리면 **아무것도 바꾸지 않고** 멈춰요.
- 4. 런처를 내보내 <dest>/퍼터존게임천국.exe
+ 4. 런처를 내보내 <dest>/퍼트존퍼팅천국.exe
  5. 게임을 <dest>/games/<id>/ 로 복사. 이미 있는 settings\\ 는 덮어쓰지 않고, 새로 복사하지도 않아요.
     (이 PC 의 설정이 현장으로 가지 않게요.) 예전 zip, 임시 파일, console exe 는 빼요.
  6. 설치방법.txt 를 <dest> 에 넣어요.
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import check_game_json  # noqa: E402
 
-EXE_NAME = "퍼터존게임천국.exe"
+EXE_NAME = "퍼트존퍼팅천국.exe"
 BAD = ("SCRIPT ERROR", "Parse Error")
 # 묶음에 넣지 않는 것 (파일 이름 모양)
 SKIP_FILES = ["*.zip", "*.console.exe", "*.tmp", "*.temp", "*.log", "*.bak", "*.pdb", "*.import",
@@ -147,6 +147,11 @@ def export_launcher(godot: str, dest: Path) -> bool:
         return False
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy2(target, dest / EXE_NAME)
+    # 예전 이름으로 만든 런처 exe 가 남아 있으면 헷갈리니 지워요 (settings 는 그대로)
+    for old in dest.glob("*.exe"):
+        if old.name != EXE_NAME:
+            old.unlink()
+            say("   예전 런처 exe 를 지웠어요: %s" % old.name)
     say("   만들었어요: %s (%.0f MB)" % (dest / EXE_NAME, target.stat().st_size / 1e6))
     return True
 

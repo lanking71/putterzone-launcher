@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cou2qru0231ek"
-path="res://.godot/imported/start_logo.png-ebf209334587ff01bbaeeff1da5170ee.ctex"
+uid="uid://ckuh1b4cp3l8"
+path="res://.godot/imported/putzone_wordmark_white.png-a784c806611886dfbdececc20d553225.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/start_logo.png"
-dest_files=["res://.godot/imported/start_logo.png-ebf209334587ff01bbaeeff1da5170ee.ctex"]
+source_file="res://assets/logo/putzone_wordmark_white.png"
+dest_files=["res://.godot/imported/putzone_wordmark_white.png-a784c806611886dfbdececc20d553225.ctex"]
 
 [params]
 

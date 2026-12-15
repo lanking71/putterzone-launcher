@@ -21,6 +21,7 @@ func _ready() -> void:
 	add_child(_swim_layer)
 	_make_swimmers()
 	_build_header()
+	add_child(ScreenViews.wordmark_plate(Vector2(730, 325), Vector2(460, 110)))
 	_hint = _label("터치 화면에서 게임을 골라 주세요", 84, Color(0.85, 0.94, 1.0), Vector2(0, 470), self)
 	_intro = Control.new()
 	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

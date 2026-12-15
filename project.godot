@@ -10,7 +10,10 @@ config_version=5
 
 [application]
 
-config/name="퍼터존 게임 천국"
+config/name="퍼트존 퍼팅 천국"
+; 아래 두 줄: 이름을 바꿔도 예전 설정 폴더(AppData\Godot\app_userdata\예전이름)를 계속 쓰게 해요. 바꾸지 마세요.
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/퍼터존 게임 천국"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

@@ -17,7 +17,7 @@
 ## 지시서 (Claude Code 에 붙여 넣기)
 
 ```
-이 게임(섯다 퍼팅 게임, godori)이 런처 "퍼터존 게임 천국"에서 켜질 수 있게 해 줘. 설명은 초등학생도 알 수 있게 아주 쉬운 한국어로.
+이 게임(섯다 퍼팅 게임, godori)이 런처 "퍼트존 퍼팅 천국"에서 켜질 수 있게 해 줘. 설명은 초등학생도 알 수 있게 아주 쉬운 한국어로.
 규칙: D:\무한테크프로젝트_1\Game\launcher\docs\GAME_SIDE.md 와 docs\GAME_JSON.md 를 먼저 읽어.
 하네스 D:\무한테크프로젝트_1\Game\godori\golf-game-template 에 이미 들어간 것을 참고해 와.
 이 게임에는 scripts/core/ 폴더가 없어. 그래서:

@@ -1,4 +1,4 @@
-# CLAUDE.md — 퍼터존 게임 천국 (런처)
+# CLAUDE.md — 퍼트존 퍼팅 천국 (런처)
 
 기획서는 `docs/PLAN.md` 예요. 먼저 읽어요.
 

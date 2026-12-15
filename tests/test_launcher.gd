@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_test_admin_lock()
 	_test_assign_screens()
 	_test_mat_rotation()
+	_test_names_and_logos()
 	print("통과 %d / 실패 %d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -73,3 +74,21 @@ func _test_mat_rotation() -> void:
 	mat.set_rotated(false)
 	check("끄면 똑바로", mat.rotation, 0.0)
 	mat.free()
+
+
+func _test_names_and_logos() -> void:
+	# 이름은 TITLE 한 곳. 창 제목 3개가 모두 TITLE 로 시작해요
+	check("TITLE", ScreenViews.TITLE, "퍼트존 퍼팅 천국")
+	for part in ["1번 매트", "2번 큰 모니터", "3번 터치"]:
+		check("창 제목 " + part, ScreenViews.window_title(part), ScreenViews.TITLE + " - " + part)
+	# 로고 4개가 모두 불러져요
+	check("흰 동그란 로고", ScreenViews.logo(false) != null, true)
+	check("컬러 동그란 로고", ScreenViews.logo(true) != null, true)
+	check("흰 글자 로고", ScreenViews.wordmark(false) != null, true)
+	check("컬러 글자 로고", ScreenViews.wordmark(true) != null, true)
+	# 코드에 예전 이름(퍼터존)이 남아 있지 않아요
+	var old_name := "퍼" + "터존"
+	for dir in ["res://scripts", "res://scenes"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd") or f.ends_with(".tscn"):
+				check("예전 이름 없음: " + f, FileAccess.get_file_as_string(dir.path_join(f)).contains(old_name), false)
