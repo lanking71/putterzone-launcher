@@ -26,5 +26,5 @@
 - 소리는 `assets/sfx/*.mp3` (tap, tab, page, fanfare, welcome, music). 다시 만들려면 `.env` 에 ElevenLabs 키를 넣고
   `python tools/make_launcher_audio.py all` (후보 3개씩 만들고 숫자로 재서 알아서 골라요. 후보는 `audio_candidates/`, git 에 안 올려요).
 - 카드를 누르면 게임 폴더의 `voice_start.mp3` 를 들려줘요 (없으면 조용히).
-- 1번 매트는 볼링·다트 매트처럼 로고를 180도 돌려 그려요. F2 "매트 180도 돌리기"를 켜면 그림 파일 방향 그대로가 돼요.
+- 1번 매트는 볼링·다트 매트처럼 로고를 그림 파일 방향 그대로 그리고, F2 "매트 180도 돌리기"를 켜면 180도 돌아요. (현장 확인 후 기본값을 한 번 뒤집었어요)
 

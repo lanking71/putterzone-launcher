@@ -12,6 +12,7 @@ var _main_pick: OptionButton
 var _touch_pick: OptionButton
 var _test_check: CheckButton
 var _rotate_check: CheckButton
+var _orient_pick: OptionButton
 var _fx_pick: OptionButton
 var _music_check: CheckButton
 var _summary: Label
@@ -33,19 +34,33 @@ func _build() -> void:
 	bg.color = Color(0.12, 0.14, 0.2)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var scroll := ScrollContainer.new()   # 줄이 많아도 잘리지 않게 위아래로 밀어서 볼 수 있어요
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = 30
+	scroll.offset_right = -30
+	scroll.offset_top = 20
+	scroll.offset_bottom = -20
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 30
-	box.offset_right = -30
-	box.offset_top = 20
-	box.offset_bottom = -20
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
-	add_child(box)
+	scroll.add_child(box)
 	box.add_child(_text("화면 설정  (어느 모니터에 어느 화면을 띄울까요?)", 30))
 	var count := DisplayServer.get_screen_count()
 	_mat_pick = _screen_pick(box, "1번 화면 (매트 · 프로젝터)", count, false)
 	_main_pick = _screen_pick(box, "2번 화면 (큰 모니터)", count, false)
 	_touch_pick = _screen_pick(box, "3번 화면 (터치 모니터)", count, true)
+	box.add_child(_text("2번 화면 방향 (섯다와 같아요)", 26))
+	_orient_pick = OptionButton.new()
+	_orient_pick.custom_minimum_size.y = 64
+	_orient_pick.add_theme_font_size_override("font_size", 28)
+	_orient_pick.get_popup().add_theme_font_size_override("font_size", 28)
+	for o in [[DisplaySettings.ORIENT_AUTO, "자동 (모니터 모양대로)"], [DisplaySettings.ORIENT_LANDSCAPE, "가로"],
+			[DisplaySettings.ORIENT_PORTRAIT, "세로"], [DisplaySettings.ORIENT_PORTRAIT_FLIPPED, "세로 (반대로 돌림)"]]:
+		_orient_pick.add_item(o[1])
+		_orient_pick.set_item_metadata(_orient_pick.item_count - 1, o[0])
+	box.add_child(_orient_pick)
 	_test_check = CheckButton.new()
 	_test_check.text = "시험 모드 (작은 창 3개, 집 PC용)  — F11 로도 바꿔요"
 	_test_check.add_theme_font_size_override("font_size", 26)
@@ -137,6 +152,7 @@ func _load_into_widgets() -> void:
 	_select(_touch_pick, _display.control_screen)
 	_test_check.button_pressed = _display.test_mode
 	_rotate_check.button_pressed = _display.mat_rotate_180
+	_select(_orient_pick, _display.main_orientation)
 	_select(_fx_pick, Fx.level)
 	_music_check.button_pressed = Fx.music_on
 	_summary.text = _display.summary(DisplayServer.get_screen_count())
@@ -160,6 +176,7 @@ func _on_save() -> void:
 	_display.mat_screen = _value(_mat_pick)
 	_display.main_screen = _value(_main_pick)
 	_display.control_screen = _value(_touch_pick)
+	_display.main_orientation = _value(_orient_pick)
 	_display.test_mode = _test_check.button_pressed
 	_display.mat_rotate_180 = _rotate_check.button_pressed
 	_display.save()

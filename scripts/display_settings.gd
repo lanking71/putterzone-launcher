@@ -27,8 +27,8 @@ var mat_full_window := false
 var align_trapezoid := false
 ## 2번 화면 아래 작은 안내 글씨(연결 상태, 키 설명)를 보일지. 터치 모니터에서는 끄는 게 깔끔해요.
 var show_info := false
-## 2번 화면 방향: 0 = 자동 (모니터 모양 보고), 1 = 가로, 2 = 세로 (기본), 3 = 세로 (반대로 돌림)
-var main_orientation := ORIENT_PORTRAIT
+## 2번 화면 방향: 0 = 자동 (모니터 모양 보고, 기본), 1 = 가로, 2 = 세로, 3 = 세로 (반대로 돌림)
+var main_orientation := ORIENT_AUTO
 ## 고른 모니터의 자리와 크기 (재부팅하면 Windows 가 모니터 번호를 바꿀 때가 있어서
 ## 번호 말고 "어디에 있는 몇×몇 모니터" 인지로 다시 찾아요)
 var mat_screen_rect := Rect2i()
@@ -47,9 +47,8 @@ func load_saved() -> void:
 	mat_full_window = bool(SettingsStore.get_value("display", "mat_full_window", mat_full_window))
 	show_info = bool(SettingsStore.get_value("display", "show_info", show_info))
 	align_trapezoid = bool(SettingsStore.get_value("display", "align_trapezoid", align_trapezoid))
-	main_orientation = int(SettingsStore.get_value("display", "main_orientation", main_orientation))
-	if main_orientation == ORIENT_AUTO:
-		main_orientation = ORIENT_PORTRAIT  # 우리 매장은 세로 모니터가 기본이에요
+	# 예전 버전이 키 "main_orientation" 에 "세로" 를 멋대로 저장해 뒀어서, 새 이름(main_orient)으로 읽어요. 기본은 자동.
+	main_orientation = clampi(int(SettingsStore.get_value("display", "main_orient", main_orientation)), ORIENT_AUTO, ORIENT_PORTRAIT_FLIPPED)
 	var mat_rect = SettingsStore.get_value("display", "mat_screen_rect", null)
 	var main_rect = SettingsStore.get_value("display", "main_screen_rect", null)
 	control_screen = int(SettingsStore.get_value("display", "control_screen", control_screen))
@@ -78,7 +77,7 @@ func reset_screens() -> void:
 	control_screen = CONTROL_AUTO
 	test_mode = false
 	align_trapezoid = false
-	main_orientation = ORIENT_PORTRAIT
+	main_orientation = ORIENT_AUTO
 	mat_screen_rect = Rect2i()
 	main_screen_rect = Rect2i()
 	control_screen_rect = Rect2i()
@@ -140,7 +139,7 @@ func save() -> void:
 		"mat_full_window": mat_full_window,
 		"show_info": show_info,
 		"align_trapezoid": align_trapezoid,
-		"main_orientation": main_orientation,
+		"main_orient": main_orientation,
 		"mat_screen_rect": mat_screen_rect,
 		"main_screen_rect": main_screen_rect,
 		"control_screen": control_screen,

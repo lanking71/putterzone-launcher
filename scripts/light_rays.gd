@@ -3,6 +3,7 @@ extends Control
 ## 게임 소개 뒤에서 천천히 도는 금빛 빛줄기 (2번 모니터).
 
 var spin := 0.0
+var center := Vector2(960, 580)
 var color := Color(1.0, 0.85, 0.45, 0.07)
 
 
@@ -20,7 +21,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not Fx.on():
 		return
-	var c := Vector2(960, 580)
+	var c := center
 	var rays := 16
 	for i in range(rays):
 		var a := spin + TAU * i / rays

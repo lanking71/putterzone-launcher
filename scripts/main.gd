@@ -4,6 +4,7 @@ extends Node
 ## 런처는 볼트래커(TCP 9000)에 연결하지 않아요.
 
 const TEST_SIZE := Vector2i(420, 236)
+const TEST_SIZE_PORTRAIT := Vector2i(236, 420)
 
 var display := DisplaySettings.new()
 var admin := AdminLock.new()
@@ -17,6 +18,7 @@ var touch: TouchScreen
 var mat_view: MatView
 var _quit_dialog: Window
 var _hold_label: Label
+var _orient_override := -1   ## 개발용 캡처: --orient=portrait / landscape (저장 안 함)
 var _starting := false   ## 시작 팡파레를 울리는 동안 true (두 번 눌러도 한 번만 켜요)
 
 
@@ -54,6 +56,11 @@ func _ready() -> void:
 			_start_with_fanfare(info))
 	apply_layout.call_deferred()
 	load_games.call_deferred()
+	for a in OS.get_cmdline_user_args():
+		if a == "--orient=portrait":
+			_orient_override = DisplaySettings.ORIENT_PORTRAIT
+		elif a == "--orient=landscape":
+			_orient_override = DisplaySettings.ORIENT_LANDSCAPE
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--capture="):
 			_capture.call_deferred(a.trim_prefix("--capture="))  # 개발용: 화면 3장을 png 로 저장하고 끝
@@ -97,8 +104,12 @@ func _make_window(window_title: String, content: Control) -> Window:
 func apply_layout() -> void:
 	display.load_saved()
 	var count := DisplayServer.get_screen_count()
+	if _orient_override >= 0:
+		display.main_orientation = _orient_override
 	var fixed := display.fixed_for(count)
 	var root_window := get_window()
+	var portrait := display.main_is_portrait(count)
+	_apply_main_layout(portrait, display.main_rotation(count))
 	mat_view.set_rotated(display.mat_rotate_180)
 	Fx.audio.apply_music()
 	if display.uses_two_screens(count):
@@ -112,11 +123,29 @@ func apply_layout() -> void:
 	else:
 		# 시험 모드(또는 모니터가 1개): 작은 창 3개를 나란히
 		var origin := DisplayServer.screen_get_position(fixed.main_screen) + Vector2i(10, 60)
-		_small(root_window, origin)
+		_small(root_window, origin, TEST_SIZE_PORTRAIT if portrait else TEST_SIZE)
 		_small(mat_window, origin + Vector2i(TEST_SIZE.x + 10, 0))
 		_small(touch_window, origin + Vector2i((TEST_SIZE.x + 10) * 2, 0))
 	mat_window.show()
 	touch_window.show()
+
+
+## 2번 화면 배치: 가로(1920×1080) 또는 세로(1080×1920).
+## rotation 이 0 이 아니면 세로 그림을 90° 돌려서, 가로로 들어오는 모니터 신호를 꽉 채워요. (섯다와 같은 방식)
+func _apply_main_layout(portrait: bool, rotation: int) -> void:
+	var screen := Vector2(1080, 1920) if portrait else Vector2(1920, 1080)
+	var w := get_window()
+	var transform := Transform2D.IDENTITY
+	if rotation == 0:
+		w.content_scale_size = Vector2i(screen)
+	else:
+		w.content_scale_size = Vector2i(int(screen.y), int(screen.x))
+		if rotation > 0:
+			transform = Transform2D(PI / 2, Vector2(screen.y, 0))
+		else:
+			transform = Transform2D(-PI / 2, Vector2(0, screen.x))
+	w.canvas_transform = transform
+	monitor.set_layout(portrait)
 
 
 func _fullscreen(w: Window, screen: int) -> void:
@@ -127,10 +156,10 @@ func _fullscreen(w: Window, screen: int) -> void:
 	w.mode = Window.MODE_FULLSCREEN
 
 
-func _small(w: Window, pos: Vector2i) -> void:
+func _small(w: Window, pos: Vector2i, window_size := TEST_SIZE) -> void:
 	w.mode = Window.MODE_WINDOWED
 	w.borderless = false
-	w.size = TEST_SIZE
+	w.size = window_size
 	w.position = pos
 
 
@@ -140,6 +169,8 @@ func _capture(dir: String) -> void:
 	for w: Window in wins.values():
 		w.mode = Window.MODE_WINDOWED
 		w.size = Vector2i(1920, 1080)
+	if monitor._portrait:
+		get_window().size = Vector2i(1080, 1920)
 	# 개발용 가짜 기록(저장 안 함): 🔥 인기 리본이 보이게
 	var real_stats := touch.stats
 	var fake_stats := PlayStats.new()
