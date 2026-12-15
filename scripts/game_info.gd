@@ -99,6 +99,15 @@ func preview_path() -> String:
 	return p if p != "" else cover_path()
 
 
+## 카드를 눌렀을 때 들려줄 목소리 파일 (예: "볼링 시작!"). 없으면 "".
+func voice_path() -> String:
+	for f in ["voice_start.mp3", "voice_start.ogg", "voice_start.wav"]:
+		var p := _file(f)
+		if p != "":
+			return p
+	return ""
+
+
 func _file(file_name: String) -> String:
 	if file_name == "" or file_name.contains(".."):
 		return ""

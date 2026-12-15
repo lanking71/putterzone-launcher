@@ -1,0 +1,230 @@
+{
+  "tap": {
+    "picked": "b",
+    "candidates": [
+      {
+        "duration": 0.6,
+        "peak_db": -10.5,
+        "rms_db": -34.7,
+        "lead_sec": 0.0,
+        "clip": 0.0,
+        "tail_db": -79.2,
+        "loop_gap_db": 0.0,
+        "score": 7.62,
+        "candidate": "b"
+      },
+      {
+        "duration": 0.6,
+        "peak_db": -22.4,
+        "rms_db": -38.8,
+        "lead_sec": 0.008,
+        "clip": 0.0,
+        "tail_db": -81.2,
+        "loop_gap_db": 0.0,
+        "score": 10.08,
+        "candidate": "c"
+      },
+      {
+        "duration": 0.6,
+        "peak_db": -36.9,
+        "rms_db": -60.4,
+        "lead_sec": 0.6,
+        "clip": 0.0,
+        "tail_db": -83.1,
+        "loop_gap_db": 0.0,
+        "score": 57.24,
+        "candidate": "a"
+      }
+    ]
+  },
+  "tab": {
+    "picked": "a",
+    "candidates": [
+      {
+        "duration": 0.48,
+        "peak_db": -35.5,
+        "rms_db": -38.3,
+        "lead_sec": 0.02,
+        "clip": 0.0,
+        "tail_db": -79.5,
+        "loop_gap_db": 0.0,
+        "score": 9.58,
+        "candidate": "a"
+      },
+      {
+        "duration": 0.48,
+        "peak_db": 2.6,
+        "rms_db": -11.6,
+        "lead_sec": 0.0,
+        "clip": 0.00704,
+        "tail_db": -64.2,
+        "loop_gap_db": 0.0,
+        "score": 46.2,
+        "candidate": "c"
+      },
+      {
+        "duration": 0.48,
+        "peak_db": 1.9,
+        "rms_db": -8.5,
+        "lead_sec": 0.0,
+        "clip": 0.01304,
+        "tail_db": -71.5,
+        "loop_gap_db": 0.0,
+        "score": 69.96,
+        "candidate": "b"
+      }
+    ]
+  },
+  "page": {
+    "picked": "a",
+    "candidates": [
+      {
+        "duration": 0.8,
+        "peak_db": -5.2,
+        "rms_db": -22.8,
+        "lead_sec": 0.019,
+        "clip": 0.0,
+        "tail_db": -80.3,
+        "loop_gap_db": 0.0,
+        "score": 0.48,
+        "candidate": "a"
+      },
+      {
+        "duration": 0.8,
+        "peak_db": -1.8,
+        "rms_db": -17.4,
+        "lead_sec": 0.008,
+        "clip": 0.0,
+        "tail_db": -81.1,
+        "loop_gap_db": 0.0,
+        "score": 2.76,
+        "candidate": "c"
+      },
+      {
+        "duration": 0.8,
+        "peak_db": -8.3,
+        "rms_db": -21.5,
+        "lead_sec": 0.273,
+        "clip": 0.0,
+        "tail_db": -82.7,
+        "loop_gap_db": 0.0,
+        "score": 14.88,
+        "candidate": "b"
+      }
+    ]
+  },
+  "fanfare": {
+    "picked": "c",
+    "candidates": [
+      {
+        "duration": 2.2,
+        "peak_db": 0.5,
+        "rms_db": -14.8,
+        "lead_sec": 0.0,
+        "clip": 0.0001,
+        "tail_db": -67.8,
+        "loop_gap_db": 39.7,
+        "score": 6.82,
+        "candidate": "c"
+      },
+      {
+        "duration": 2.2,
+        "peak_db": 2.3,
+        "rms_db": -13.2,
+        "lead_sec": 0.0,
+        "clip": 0.00077,
+        "tail_db": -67.6,
+        "loop_gap_db": 41.4,
+        "score": 15.86,
+        "candidate": "b"
+      },
+      {
+        "duration": 2.2,
+        "peak_db": 2.5,
+        "rms_db": -12.5,
+        "lead_sec": 0.0,
+        "clip": 0.00102,
+        "tail_db": -64.5,
+        "loop_gap_db": 35.3,
+        "score": 17.88,
+        "candidate": "a"
+      }
+    ]
+  },
+  "welcome": {
+    "picked": "a",
+    "candidates": [
+      {
+        "duration": 0.84,
+        "peak_db": -4.3,
+        "rms_db": -18.0,
+        "lead_sec": 0.027,
+        "clip": 0.0,
+        "tail_db": -65.4,
+        "loop_gap_db": 0.0,
+        "score": 3.56,
+        "candidate": "a"
+      },
+      {
+        "duration": 0.98,
+        "peak_db": -6.7,
+        "rms_db": -17.4,
+        "lead_sec": 0.05,
+        "clip": 0.0,
+        "tail_db": -53.1,
+        "loop_gap_db": 0.0,
+        "score": 3.85,
+        "candidate": "b"
+      },
+      {
+        "duration": 1.02,
+        "peak_db": -8.8,
+        "rms_db": -20.5,
+        "lead_sec": 0.166,
+        "clip": 0.0,
+        "tail_db": -87.8,
+        "loop_gap_db": 0.0,
+        "score": 9.19,
+        "candidate": "c"
+      }
+    ]
+  },
+  "music": {
+    "picked": "b",
+    "candidates": [
+      {
+        "duration": 22.0,
+        "peak_db": -9.3,
+        "rms_db": -24.6,
+        "lead_sec": 0.0,
+        "clip": 0.0,
+        "tail_db": -33.7,
+        "loop_gap_db": 0.6,
+        "score": 4.14,
+        "candidate": "b"
+      },
+      {
+        "duration": 22.0,
+        "peak_db": -8.3,
+        "rms_db": -21.2,
+        "lead_sec": 0.0,
+        "clip": 0.0,
+        "tail_db": -23.7,
+        "loop_gap_db": 0.5,
+        "score": 6.03,
+        "candidate": "c"
+      },
+      {
+        "duration": 22.0,
+        "peak_db": 1.2,
+        "rms_db": -17.6,
+        "lead_sec": 0.0,
+        "clip": 3e-05,
+        "tail_db": -17.0,
+        "loop_gap_db": 6.1,
+        "score": 23.31,
+        "candidate": "a"
+      }
+    ]
+  }
+}

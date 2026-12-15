@@ -20,3 +20,11 @@
 - 묶음 만들기: `/bundle` 또는 `python tools/make_bundle.py` → `D:\putting_games\` + `D:\putting_games_YYYYMMDD.zip`
 - 게임 목록은 코드에 없어요. `D:\*_release` 중 `game.json` 이 있는 폴더를 자동으로 찾아요. 새 게임은 그 게임에서 `/export` 한 뒤 `/bundle` 만 다시 돌려요.
 - 게임 폴더의 `settings\` 는 묶음에 넣지도, 덮어쓰지도 않아요. 현장 설치 안내: `docs/설치방법.txt`
+
+## 화려한 연출과 소리
+- 3번 터치 화면·2번 모니터 소개의 움직임은 `Fx`(scripts/fx.gd) 한 곳에서 켜고 꺼요. F2 에서 연출 보통/화려하게/끄기, 배경 음악 켜기/끄기.
+- 소리는 `assets/sfx/*.mp3` (tap, tab, page, fanfare, welcome, music). 다시 만들려면 `.env` 에 ElevenLabs 키를 넣고
+  `python tools/make_launcher_audio.py all` (후보 3개씩 만들고 숫자로 재서 알아서 골라요. 후보는 `audio_candidates/`, git 에 안 올려요).
+- 카드를 누르면 게임 폴더의 `voice_start.mp3` 를 들려줘요 (없으면 조용히).
+- 1번 매트는 볼링·다트 매트처럼 로고를 180도 돌려 그려요. F2 "매트 180도 돌리기"를 켜면 그림 파일 방향 그대로가 돼요.
+

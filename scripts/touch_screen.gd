@@ -31,16 +31,15 @@ var _filters_on := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.97, 0.97, 0.94)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	add_child(TouchBackdrop.new())
+	add_child(CornerFriends.new())
 	var title := Label.new()
 	title.text = ScreenViews.TITLE
 	title.position = Vector2(160, 15)
 	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", Color(0.1, 0.2, 0.35))
+	title.add_theme_color_override("font_color", Color.WHITE)
+	title.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.25))
+	title.add_theme_constant_override("outline_size", 10)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(title)
 	var tex := ScreenViews.logo(true)
@@ -59,7 +58,7 @@ func _ready() -> void:
 	_empty.size = Vector2(1920, 120)
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty.add_theme_font_size_override("font_size", 60)
-	_empty.add_theme_color_override("font_color", Color(0.45, 0.3, 0.1))
+	_empty.add_theme_color_override("font_color", Color(1.0, 0.9, 0.7))
 	_empty.visible = false
 	add_child(_empty)
 	grid = CardGrid.new()
@@ -67,14 +66,21 @@ func _ready() -> void:
 	grid.card_tapped.connect(_on_card)
 	_start = Button.new()
 	_start.text = "▶  시작"
-	_start.position = Vector2(560, 960)
-	_start.size = Vector2(800, 100)
-	_start.add_theme_font_size_override("font_size", 56)
+	_start.position = Vector2(560, 975)
+	_start.size = Vector2(800, 92)
+	_start.pivot_offset = _start.size / 2.0
+	_start.add_theme_font_size_override("font_size", 54)
+	ScreenViews.style_glow_button(_start, Color("#FFB400"), 46, true, Color("#2B1B00"))
 	_start.visible = false
 	_start.pressed.connect(func() -> void:
 		if selected:
 			start_pressed.emit(selected))
 	add_child(_start)
+	# 시작 버튼이 숨 쉬듯 살짝 커졌다 작아져요
+	var breathe := _start.create_tween().set_loops()
+	breathe.tween_callback(func() -> void: _start.scale = Vector2.ONE)
+	breathe.tween_property(_start, "scale", Vector2.ONE * 1.03, 0.8).set_trans(Tween.TRANS_SINE)
+	breathe.tween_property(_start, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
 	_notice = Label.new()
 	_notice.position = Vector2(0, 520)
 	_notice.size = Vector2(1920, 120)
@@ -82,13 +88,17 @@ func _ready() -> void:
 	_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_notice.add_theme_font_size_override("font_size", 52)
 	_notice.add_theme_color_override("font_color", Color.WHITE)
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.7, 0.15, 0.15, 0.95)
-	_notice.add_theme_stylebox_override("normal", s)
+	_notice.add_theme_stylebox_override("normal", _notice_style(false))
 	_notice.visible = false
 	_notice.z_index = 20
 	add_child(_notice)
 	_layout()
+
+
+func _notice_style(good: bool) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.12, 0.35, 0.75, 0.95) if good else Color(0.7, 0.15, 0.15, 0.95)
+	return s
 
 
 func _top_button(text: String, pos: Vector2, size_: Vector2, handler: Callable) -> Button:
@@ -97,7 +107,7 @@ func _top_button(text: String, pos: Vector2, size_: Vector2, handler: Callable) 
 	b.position = pos
 	b.size = size_
 	b.add_theme_font_size_override("font_size", 38)
-	ScreenViews.style_light_button(b)
+	ScreenViews.style_glow_button(b, Color("#6FA8FF"), 24)
 	b.pressed.connect(handler)
 	add_child(b)
 	return b
@@ -197,6 +207,7 @@ func _layout() -> void:
 
 func _apply() -> void:
 	var shown := GameFilter.apply(all_games, tab, players, chosung, _ctx())
+	grid.popular_ids = _popular_ids()
 	grid.set_games(shown)
 	clear_selection()
 	_empty.visible = shown.is_empty()
@@ -210,11 +221,21 @@ func _apply() -> void:
 	_highlight(_search_btn, chosung != "")
 
 
+## 🔥 인기 리본을 달 게임들 (인기 탭에 들어가는 게임)
+func _popular_ids() -> Dictionary:
+	var ids := {}
+	if stats != null:
+		var top := _ctx_games(GameFilter.POPULAR)
+		for i in range(mini(3, top.size())):   # 가장 많이 켠 3개만
+			ids[top[i].id] = true
+	return ids
+
+
 func _highlight(b: Button, on: bool) -> void:
 	if on:
-		ScreenViews.style_light_button(b, Color("#2F6FD6"), Color.WHITE)
+		ScreenViews.style_glow_button(b, Color("#3D7BFF"), 24, true)
 	else:
-		ScreenViews.style_light_button(b)
+		ScreenViews.style_glow_button(b, Color("#6FA8FF"), 24)
 
 
 func _on_tab(id: String) -> void:
@@ -249,6 +270,7 @@ func _open_search() -> void:
 func _on_card(info: GameInfo) -> void:
 	selected = info
 	grid.set_selected(info.id)
+	_start.modulate.a = 1.0
 	_start.visible = true
 	game_selected.emit(info)
 
@@ -260,7 +282,8 @@ func clear_selection() -> void:
 
 
 ## 안내 글자를 잠깐 보여 줘요 (예: "게임을 켜지 못했어요")
-func show_notice(text: String, seconds := 5.0) -> void:
+func show_notice(text: String, seconds := 5.0, good := false) -> void:
+	_notice.add_theme_stylebox_override("normal", _notice_style(good))
 	_notice.text = text
 	_notice.visible = true
 	var timer := get_tree().create_timer(seconds)

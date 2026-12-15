@@ -85,7 +85,7 @@ func _initialize() -> void:
 	check("최근 첫째", GameFilter.by_tab(many, GameFilter.RECENT, {"stats": s2, "now": NOW})[0].id, "g0")
 
 	# 분류 파일: 없으면 처음 분류 5개를 만들어요
-	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_cat_%d" % Time.get_ticks_msec())
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_cat_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
 	DirAccess.make_dir_recursive_absolute(tmp)
 	SettingsStore.configure(tmp.path_join("settings"), tmp.path_join("user"))
 	var cats := CategoryStore.load_all()

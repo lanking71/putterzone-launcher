@@ -30,7 +30,7 @@ func _game(root: String, folder: String, extra := {}, with_exe := true) -> void:
 
 
 func _initialize() -> void:
-	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_lib_%d" % Time.get_ticks_msec())
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_lib_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
 	var root := tmp.path_join("games")
 	_game(root, "ok_a")
 	_game(root, "ok_b", {"players": [2, 2]})

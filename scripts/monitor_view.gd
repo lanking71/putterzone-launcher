@@ -8,6 +8,8 @@ var _pic: TextureRect
 var _name: Label
 var _info: Label
 var _intro: Control
+var _rays: LightRays
+var _tween: Tween
 var _swimmers: Array[Dictionary] = []
 var _swim_layer: Control
 var _t := 0.0
@@ -28,13 +30,18 @@ func _ready() -> void:
 	_intro.visible = false
 	_intro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_intro)
+	_rays = LightRays.new()
+	_intro.add_child(_rays)
 	_pic = TextureRect.new()
 	_pic.position = Vector2(260, 330)
 	_pic.size = Vector2(1400, 500)
 	_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_pic.pivot_offset = _pic.size / 2.0
 	_intro.add_child(_pic)
-	_name = _label("", 110, Color.WHITE, Vector2(0, 835), _intro)
+	_name = _label("", 110, Color("#FFE9A8"), Vector2(0, 835), _intro)
+	_name.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.3))
+	_name.add_theme_constant_override("outline_size", 16)
 	_info = _label("", 56, Color(0.85, 0.94, 1.0), Vector2(0, 975), _intro)
 
 
@@ -109,6 +116,31 @@ func show_game(info: GameInfo) -> void:
 	if info.minutes > 0:
 		parts.append("⏱ %d분" % info.minutes)
 	_info.text = "   ".join(parts)
+	if _tween:
+		_tween.kill()
+	if not Fx.on():
+		_pic.scale = Vector2.ONE
+		_pic.modulate.a = 1.0
+		_name.modulate.a = 1.0
+		_info.modulate.a = 1.0
+		return
+	# 화려한 등장: 그림이 통! 하고 커지며 나타나고, 이름이 아래에서 올라오고, 반짝이 가루가 팡!
+	_pic.scale = Vector2.ONE * 0.55
+	_pic.modulate.a = 0.0
+	_name.modulate.a = 0.0
+	_info.modulate.a = 0.0
+	_name.position.y = 835.0 + 70.0
+	_tween = create_tween().set_parallel(true)
+	_tween.tween_property(_pic, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_pic, "modulate:a", 1.0, 0.3)
+	_tween.tween_property(_name, "modulate:a", 1.0, 0.35).set_delay(0.2)
+	_tween.tween_property(_name, "position:y", 835.0, 0.5).set_delay(0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_info, "modulate:a", 1.0, 0.4).set_delay(0.45)
+	var amount := 90 if Fx.fancy() else 45
+	ScreenViews.sparkle(_intro, Vector2(960, 580), amount, Color("#FFE9A8"), 700.0, 1.2)
+	if Fx.fancy():
+		ScreenViews.sparkle(_intro, Vector2(300, 600), 30, Color("#7FD1FF"), 400.0, 1.0)
+		ScreenViews.sparkle(_intro, Vector2(1620, 600), 30, Color("#FF9DDC"), 400.0, 1.0)
 
 
 func clear() -> void:

@@ -12,6 +12,8 @@ var _main_pick: OptionButton
 var _touch_pick: OptionButton
 var _test_check: CheckButton
 var _rotate_check: CheckButton
+var _fx_pick: OptionButton
+var _music_check: CheckButton
 var _summary: Label
 
 
@@ -19,7 +21,7 @@ func setup(display: DisplaySettings, games: Array[GameInfo] = []) -> void:
 	_display = display
 	_games = games
 	title = "화면 설정"
-	size = Vector2i(1000, 960)
+	size = Vector2i(1000, 1010)
 	wrap_controls = false
 	exclusive = false
 	close_requested.connect(hide_and_free)
@@ -37,7 +39,7 @@ func _build() -> void:
 	box.offset_right = -30
 	box.offset_top = 20
 	box.offset_bottom = -20
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 8)
 	add_child(box)
 	box.add_child(_text("화면 설정  (어느 모니터에 어느 화면을 띄울까요?)", 30))
 	var count := DisplayServer.get_screen_count()
@@ -47,13 +49,27 @@ func _build() -> void:
 	_test_check = CheckButton.new()
 	_test_check.text = "시험 모드 (작은 창 3개, 집 PC용)  — F11 로도 바꿔요"
 	_test_check.add_theme_font_size_override("font_size", 26)
-	_test_check.custom_minimum_size.y = 70
+	_test_check.custom_minimum_size.y = 58
 	box.add_child(_test_check)
 	_rotate_check = CheckButton.new()
 	_rotate_check.text = "1번 화면(매트) 180도 돌리기"
 	_rotate_check.add_theme_font_size_override("font_size", 26)
-	_rotate_check.custom_minimum_size.y = 70
+	_rotate_check.custom_minimum_size.y = 58
 	box.add_child(_rotate_check)
+	box.add_child(_text("화려한 연출 (3번 터치 화면 · 2번 모니터)", 26))
+	_fx_pick = OptionButton.new()
+	_fx_pick.custom_minimum_size.y = 64
+	_fx_pick.add_theme_font_size_override("font_size", 28)
+	_fx_pick.get_popup().add_theme_font_size_override("font_size", 28)
+	for l in [Fx.NORMAL, Fx.FANCY, Fx.OFF]:
+		_fx_pick.add_item("연출 " + Fx.level_name(l))
+		_fx_pick.set_item_metadata(_fx_pick.item_count - 1, l)
+	box.add_child(_fx_pick)
+	_music_check = CheckButton.new()
+	_music_check.text = "은은한 배경 음악 켜기"
+	_music_check.add_theme_font_size_override("font_size", 26)
+	_music_check.custom_minimum_size.y = 58
+	box.add_child(_music_check)
 	var featured_btn := _button("⭐ 추천 게임 고르기", _open_featured)
 	box.add_child(featured_btn)
 	_summary = _text("", 22)
@@ -78,7 +94,7 @@ func _text(text: String, font_size: int) -> Label:
 func _button(text: String, handler: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(0, 90)
+	button.custom_minimum_size = Vector2(0, 76)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 30)
 	button.pressed.connect(handler)
@@ -88,7 +104,7 @@ func _button(text: String, handler: Callable) -> Button:
 func _screen_pick(parent: Control, label: String, count: int, is_touch: bool) -> OptionButton:
 	parent.add_child(_text(label, 26))
 	var pick := OptionButton.new()
-	pick.custom_minimum_size.y = 80
+	pick.custom_minimum_size.y = 64
 	pick.add_theme_font_size_override("font_size", 28)
 	pick.get_popup().add_theme_font_size_override("font_size", 28)
 	if is_touch:
@@ -121,6 +137,8 @@ func _load_into_widgets() -> void:
 	_select(_touch_pick, _display.control_screen)
 	_test_check.button_pressed = _display.test_mode
 	_rotate_check.button_pressed = _display.mat_rotate_180
+	_select(_fx_pick, Fx.level)
+	_music_check.button_pressed = Fx.music_on
 	_summary.text = _display.summary(DisplayServer.get_screen_count())
 
 
@@ -145,6 +163,9 @@ func _on_save() -> void:
 	_display.test_mode = _test_check.button_pressed
 	_display.mat_rotate_180 = _rotate_check.button_pressed
 	_display.save()
+	Fx.level = _value(_fx_pick)
+	Fx.music_on = _music_check.button_pressed
+	Fx.save()
 	saved.emit()
 	hide_and_free()
 

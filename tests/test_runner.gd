@@ -27,7 +27,7 @@ func _make(folder: String, id: String, script: String, exe := "run.cmd") -> Game
 
 
 func _initialize() -> void:
-	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_run_%d" % Time.get_ticks_msec())
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_run_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
 	SettingsStore.configure(tmp.path_join("settings"), tmp.path_join("user"))
 	var long_game := _make(tmp.path_join("long"), "long_game", "@echo off\r\nping -n 4 127.0.0.1 >nul\r\n")
 	var quick_game := _make(tmp.path_join("quick"), "quick_game", "@echo off\r\n")

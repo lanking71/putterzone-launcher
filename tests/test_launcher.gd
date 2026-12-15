@@ -20,12 +20,13 @@ func _initialize() -> void:
 	_test_assign_screens()
 	_test_mat_rotation()
 	_test_names_and_logos()
+	_test_fx_and_cards()
 	print("통과 %d / 실패 %d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
 
 func _test_settings() -> void:
-	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_launcher_%d" % Time.get_ticks_msec())
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_launcher_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
 	DirAccess.make_dir_recursive_absolute(tmp)
 	SettingsStore.configure(tmp.path_join("settings"), tmp.path_join("user"))
 	check("없으면 기본값", SettingsStore.get_value("display", "test_mode", false), false)
@@ -70,9 +71,10 @@ func _test_assign_screens() -> void:
 func _test_mat_rotation() -> void:
 	var mat := MatView.new()
 	mat.set_rotated(true)
-	check("매트 180도 켜면 돌아감", is_equal_approx(mat.rotation, PI), true)
+	# 게임 매트(볼링·다트)와 같은 방향: 기본이 180도, 설정을 켜면 한 번 더 돌아서 0도
+	check("매트 180도 켜면 그림 방향 그대로", is_equal_approx(mat.rotation, 0.0), true)
 	mat.set_rotated(false)
-	check("끄면 똑바로", mat.rotation, 0.0)
+	check("끄면 게임 매트 방향(180도)", is_equal_approx(mat.rotation, PI), true)
 	mat.free()
 
 
@@ -92,3 +94,27 @@ func _test_names_and_logos() -> void:
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".gd") or f.ends_with(".tscn"):
 				check("예전 이름 없음: " + f, FileAccess.get_file_as_string(dir.path_join(f)).contains(old_name), false)
+
+
+func _test_fx_and_cards() -> void:
+	check("연출 이름", Fx.level_name(Fx.FANCY), "화려하게")
+	for n in LauncherAudio.NAMES + ["music"]:
+		check("소리 파일 " + n, ResourceLoader.exists("res://assets/sfx/%s.mp3" % n), true)
+	# 카드: 새 게임이면 NEW 리본, 인기면 인기 리본이 달려요
+	var g := GameInfo.new()
+	g.id = "t"
+	g.game_name = "시험 게임"
+	g.players = [1, 4]
+	g.added = Time.get_date_string_from_system()
+	var card := CardView.new()
+	card.setup(g, true)
+	var ribbons := 0
+	for c in card.get_children():
+		if c is Ribbon:
+			ribbons += 1
+	check("NEW + 인기 리본 2개", ribbons, 2)
+	check("카드 크기", card.size, CardView.CARD_SIZE)
+	card.set_selected(true, false)
+	check("고르면 selected", card.selected, true)
+	card.free()
+	check("목소리 파일 없으면 빈 글자", g.voice_path(), "")

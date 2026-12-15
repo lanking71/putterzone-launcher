@@ -17,10 +17,14 @@ var touch: TouchScreen
 var mat_view: MatView
 var _quit_dialog: Window
 var _hold_label: Label
+var _starting := false   ## 시작 팡파레를 울리는 동안 true (두 번 눌러도 한 번만 켜요)
 
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false  # Alt+F4, 창 닫기로는 안 꺼져요
+	Fx.load_saved()
+	Fx.audio = LauncherAudio.new()
+	add_child(Fx.audio)
 	var root_window := get_window()
 	root_window.title = ScreenViews.window_title("2번 큰 모니터")
 	monitor = MonitorView.new()
@@ -43,15 +47,30 @@ func _ready() -> void:
 	runner.finished.connect(_on_game_finished)
 	touch.game_selected.connect(func(info: GameInfo) -> void:
 		if not runner.is_running():
-			monitor.show_game(info))
+			monitor.show_game(info)
+			Fx.audio.play_voice(info.voice_path()))   # 예: "볼링 시작!"
 	touch.start_pressed.connect(func(info: GameInfo) -> void:
-		if not runner.is_running():  # 켜져 있는 동안은 무시
-			runner.launch(info))
+		if not runner.is_running() and not _starting:  # 켜져 있는 동안은 무시
+			_start_with_fanfare(info))
 	apply_layout.call_deferred()
 	load_games.call_deferred()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--capture="):
 			_capture.call_deferred(a.trim_prefix("--capture="))  # 개발용: 화면 3장을 png 로 저장하고 끝
+
+
+## 팡파레를 잠깐 울리고(연출이 켜져 있을 때) 게임을 켜요.
+func _start_with_fanfare(info: GameInfo) -> void:
+	if not Fx.on():
+		runner.launch(info)
+		return
+	_starting = true
+	Fx.play("fanfare")
+	touch.show_notice("%s 시작!" % info.game_name, 1.6, true)
+	await get_tree().create_timer(clampf(Fx.audio.length_of("fanfare"), 0.8, 1.6)).timeout
+	_starting = false
+	if not runner.is_running():
+		runner.launch(info)
 
 
 func _notification(what: int) -> void:
@@ -81,6 +100,7 @@ func apply_layout() -> void:
 	var fixed := display.fixed_for(count)
 	var root_window := get_window()
 	mat_view.set_rotated(display.mat_rotate_180)
+	Fx.audio.apply_music()
 	if display.uses_two_screens(count):
 		_fullscreen(root_window, fixed.main_screen)
 		_fullscreen(mat_window, fixed.mat_screen)
@@ -120,11 +140,20 @@ func _capture(dir: String) -> void:
 	for w: Window in wins.values():
 		w.mode = Window.MODE_WINDOWED
 		w.size = Vector2i(1920, 1080)
+	# 개발용 가짜 기록(저장 안 함): 🔥 인기 리본이 보이게
+	var real_stats := touch.stats
+	var fake_stats := PlayStats.new()
+	for i in [0, 2]:
+		if i < touch.all_games.size():
+			fake_stats.record(touch.all_games[i].id)
+	touch.stats = fake_stats
+	touch.refresh()
 	await get_tree().create_timer(4.0).timeout
 	for key in wins:
 		var img: Image = (wins[key] as Window).get_texture().get_image()
 		img.save_png(dir.path_join("%s.png" % key))
 	await _capture_touch_states(dir)
+	touch.stats = real_stats
 	get_tree().quit()
 
 
@@ -133,6 +162,13 @@ func _capture_touch_states(dir: String) -> void:
 	var save := func(file: String) -> void:
 		await get_tree().create_timer(0.6).timeout
 		touch_window.get_texture().get_image().save_png(dir.path_join(file))
+	if touch.all_games.size() > 1:
+		touch._on_card(touch.all_games[1])   # 카드를 누른 모습 + 2번 모니터 소개
+		await get_tree().create_timer(0.9).timeout
+		get_window().get_texture().get_image().save_png(dir.path_join("2_monitor_intro.png"))
+		await save.call("3_touch_selected.png")
+		touch.clear_selection()
+		monitor.clear()
 	touch._on_tab(GameFilter.POPULAR)
 	await save.call("3_touch_tab_popular.png")
 	touch._on_tab("sports")
@@ -194,6 +230,7 @@ func _on_game_finished(_info: GameInfo, _seconds: float, quick: bool) -> void:
 	OS.low_processor_usage_mode = false
 	apply_layout()
 	get_window().grab_focus()
+	Fx.play("welcome")   # "어서 와요!"
 	touch.refresh()   # 방금 한 게임이 🕘최근·🔥인기에 들어가요
 	monitor.clear()
 	if quick:
@@ -237,7 +274,7 @@ func open_settings() -> void:
 	menu.featured_changed.connect(_reload_featured)
 	menu.saved.connect(apply_layout)
 	add_child(menu)
-	menu.position = DisplayServer.screen_get_position(display.fixed_for(DisplayServer.get_screen_count()).main_screen) + Vector2i(100, 100)
+	menu.position = DisplayServer.screen_get_position(display.fixed_for(DisplayServer.get_screen_count()).main_screen) + Vector2i(100, 10)
 	menu.show()
 
 

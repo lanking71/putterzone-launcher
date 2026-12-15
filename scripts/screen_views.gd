@@ -91,3 +91,104 @@ static func wordmark_plate(pos: Vector2, size: Vector2) -> Control:
 		var w := h * tex.get_width() / tex.get_height()
 		plate.add_child(picture(tex, Vector2((size.x - w) / 2.0, margin), Vector2(w, h)))
 	return plate
+
+
+## ================== 화려한 꾸밈 도구 (3번 터치 화면·2번 모니터 소개) ==================
+
+static var _dot: GradientTexture2D
+static var _round_shader: Shader
+
+
+## 부드럽게 번지는 동그란 빛 그림 (반짝이 가루용)
+static func glow_dot() -> Texture2D:
+	if _dot == null:
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+		g.offsets = PackedFloat32Array([0.0, 1.0])
+		_dot = GradientTexture2D.new()
+		_dot.gradient = g
+		_dot.fill = GradientTexture2D.FILL_RADIAL
+		_dot.fill_from = Vector2(0.5, 0.5)
+		_dot.fill_to = Vector2(1.0, 0.5)
+		_dot.width = 64
+		_dot.height = 64
+	return _dot
+
+
+## 반짝이 가루를 한 번 팡! 터뜨려요. 다 끝나면 알아서 지워져요.
+static func sparkle(parent: Node, pos: Vector2, amount: int, color: Color, speed := 240.0, life := 0.7) -> CPUParticles2D:
+	var p := CPUParticles2D.new()
+	p.texture = glow_dot()
+	p.amount = amount
+	p.lifetime = life
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.direction = Vector2.UP
+	p.spread = 180.0
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.scale_amount_min = 0.15
+	p.scale_amount_max = 0.5
+	p.color = color
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	ramp.offsets = PackedFloat32Array([0.0, 1.0])
+	p.color_ramp = ramp
+	p.position = pos
+	p.z_index = 30
+	parent.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+	return p
+
+
+## 그림 모서리를 둥글게 깎는 재료 (size = 그림 크기, radius = 둥근 정도)
+static func rounded_material(size: Vector2, radius: float) -> ShaderMaterial:
+	if _round_shader == null:
+		_round_shader = Shader.new()
+		_round_shader.code = """shader_type canvas_item;
+uniform vec2 rect_size = vec2(100.0, 100.0);
+uniform float radius = 16.0;
+void fragment() {
+	vec2 p = UV * rect_size;
+	vec2 q = abs(p - rect_size * 0.5) - (rect_size * 0.5 - vec2(radius));
+	float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+	COLOR.a *= 1.0 - smoothstep(-1.0, 1.0, d);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _round_shader
+	m.set_shader_parameter("rect_size", size)
+	m.set_shader_parameter("radius", radius)
+	return m
+
+
+## 어두운 바탕에서 반짝이는 큰 버튼. 돌려주는 값 = 보통 모습 스타일 (빛 번쩍임을 바꾸고 싶을 때 써요)
+## filled = true 면 색을 꽉 채워요 (예: 시작 버튼)
+static func style_glow_button(b: Button, color: Color, radius := 22, filled := false, font_color := Color.WHITE) -> StyleBoxFlat:
+	var normal: StyleBoxFlat
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var s := StyleBoxFlat.new()
+		var bg := color if filled else Color(color.darkened(0.62), 0.9)
+		if state == "hover" or state == "focus":
+			bg = bg.lightened(0.1)
+		elif state == "pressed":
+			bg = bg.lightened(0.28)
+		elif state == "disabled":
+			bg = Color(bg, 0.3)
+		s.bg_color = bg
+		s.border_color = Color(color.lightened(0.45), 0.35 if state == "disabled" else 1.0)
+		s.set_border_width_all(3)
+		s.set_corner_radius_all(radius)
+		s.shadow_color = Color(color, 0.15 if state == "disabled" else 0.55)
+		s.shadow_size = 14
+		s.content_margin_left = 10
+		s.content_margin_right = 10
+		b.add_theme_stylebox_override(state, s)
+		if state == "normal":
+			normal = s
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, font_color)
+	b.add_theme_color_override("font_disabled_color", Color(font_color, 0.4))
+	return normal
