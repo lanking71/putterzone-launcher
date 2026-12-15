@@ -1,0 +1,131 @@
+class_name SettingsMenu
+extends Window
+## F2 화면 설정 창. 어느 모니터에 어느 화면을 띄울지 골라요. 버튼은 손가락으로 누르기 쉽게 크게 만들었어요.
+
+signal saved
+
+var _display: DisplaySettings
+var _mat_pick: OptionButton
+var _main_pick: OptionButton
+var _touch_pick: OptionButton
+var _test_check: CheckButton
+var _summary: Label
+
+
+func setup(display: DisplaySettings) -> void:
+	_display = display
+	title = "화면 설정"
+	size = Vector2i(1000, 760)
+	wrap_controls = false
+	exclusive = false
+	close_requested.connect(hide_and_free)
+	_build()
+
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color(0.12, 0.14, 0.2)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 30
+	box.offset_right = -30
+	box.offset_top = 20
+	box.offset_bottom = -20
+	box.add_theme_constant_override("separation", 14)
+	add_child(box)
+	box.add_child(_text("화면 설정  (어느 모니터에 어느 화면을 띄울까요?)", 30))
+	var count := DisplayServer.get_screen_count()
+	_mat_pick = _screen_pick(box, "1번 화면 (매트 · 프로젝터)", count, false)
+	_main_pick = _screen_pick(box, "2번 화면 (큰 모니터)", count, false)
+	_touch_pick = _screen_pick(box, "3번 화면 (터치 모니터)", count, true)
+	_test_check = CheckButton.new()
+	_test_check.text = "시험 모드 (작은 창 3개, 집 PC용)  — F11 로도 바꿔요"
+	_test_check.add_theme_font_size_override("font_size", 26)
+	_test_check.custom_minimum_size.y = 70
+	box.add_child(_test_check)
+	_summary = _text("", 22)
+	box.add_child(_summary)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	row.add_child(_button("처음 설정으로", _on_reset))
+	row.add_child(_button("저장하고 닫기", _on_save))
+	row.add_child(_button("취소", hide_and_free))
+	_load_into_widgets()
+
+
+func _text(text: String, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	return label
+
+
+func _button(text: String, handler: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0, 90)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 30)
+	button.pressed.connect(handler)
+	return button
+
+
+func _screen_pick(parent: Control, label: String, count: int, is_touch: bool) -> OptionButton:
+	parent.add_child(_text(label, 26))
+	var pick := OptionButton.new()
+	pick.custom_minimum_size.y = 80
+	pick.add_theme_font_size_override("font_size", 28)
+	pick.get_popup().add_theme_font_size_override("font_size", 28)
+	if is_touch:
+		pick.add_item("자동 (남는 모니터)")
+		pick.set_item_metadata(pick.item_count - 1, DisplaySettings.CONTROL_AUTO)
+		pick.add_item("안 띄움")
+		pick.set_item_metadata(pick.item_count - 1, DisplaySettings.CONTROL_OFF)
+	for i in range(count):
+		pick.add_item(DisplaySettings.screen_label(i))
+		pick.set_item_metadata(pick.item_count - 1, i)
+	parent.add_child(pick)
+	return pick
+
+
+func _select(pick: OptionButton, value: int) -> void:
+	for i in range(pick.item_count):
+		if int(pick.get_item_metadata(i)) == value:
+			pick.select(i)
+			return
+	pick.select(0)
+
+
+func _value(pick: OptionButton) -> int:
+	return int(pick.get_item_metadata(pick.selected))
+
+
+func _load_into_widgets() -> void:
+	_select(_mat_pick, _display.mat_screen)
+	_select(_main_pick, _display.main_screen)
+	_select(_touch_pick, _display.control_screen)
+	_test_check.button_pressed = _display.test_mode
+	_summary.text = _display.summary(DisplayServer.get_screen_count())
+
+
+func _on_reset() -> void:
+	_display.reset_screens()
+	_load_into_widgets()
+
+
+func _on_save() -> void:
+	_display.mat_screen = _value(_mat_pick)
+	_display.main_screen = _value(_main_pick)
+	_display.control_screen = _value(_touch_pick)
+	_display.test_mode = _test_check.button_pressed
+	_display.save()
+	saved.emit()
+	hide_and_free()
+
+
+func hide_and_free() -> void:
+	queue_free()

@@ -1,0 +1,186 @@
+extends Node
+## 런처의 시작점. 창 3개를 만들고, F2 / F10 / F11 키를 처리해요.
+##   1번 창 = 매트(프로젝터)   2번 창 = 큰 모니터(맨 처음 창)   3번 창 = 터치 모니터
+## 런처는 볼트래커(TCP 9000)에 연결하지 않아요.
+
+const TEST_SIZE := Vector2i(420, 236)
+
+var display := DisplaySettings.new()
+var admin := AdminLock.new()
+var mat_window: Window
+var touch_window: Window
+var _quit_dialog: Window
+var _hold_label: Label
+
+
+func _ready() -> void:
+	get_tree().auto_accept_quit = false  # Alt+F4, 창 닫기로는 안 꺼져요
+	var root_window := get_window()
+	root_window.title = "퍼터존 게임 천국 - 2번 큰 모니터"
+	root_window.add_child.call_deferred(ScreenViews.build_monitor())
+	_hold_label = Label.new()
+	_hold_label.add_theme_font_size_override("font_size", 40)
+	_hold_label.position = Vector2(40, 20)
+	_hold_label.visible = false
+	root_window.add_child.call_deferred(_hold_label)
+	mat_window = _make_window("퍼터존 게임 천국 - 1번 매트", ScreenViews.build_mat())
+	touch_window = _make_window("퍼터존 게임 천국 - 3번 터치", ScreenViews.build_touch())
+	root_window.window_input.connect(_on_window_input)
+	apply_layout.call_deferred()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		pass  # 일부러 아무것도 안 해요 (손님이 끄지 못하게)
+
+
+func _make_window(window_title: String, content: Control) -> Window:
+	var w := Window.new()
+	w.title = window_title
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	w.content_scale_size = Vector2i(1920, 1080)
+	w.close_requested.connect(func() -> void: pass)  # 닫기 버튼 무시
+	w.window_input.connect(_on_window_input)
+	w.add_child(content)
+	add_child.call_deferred(w)
+	return w
+
+
+# ================== 창 자리 잡기 ==================
+
+## 저장된 화면 설정대로 창 3개를 놓아요.
+func apply_layout() -> void:
+	display.load_saved()
+	var count := DisplayServer.get_screen_count()
+	var fixed := display.fixed_for(count)
+	var root_window := get_window()
+	if display.uses_two_screens(count):
+		_fullscreen(root_window, fixed.main_screen)
+		_fullscreen(mat_window, fixed.mat_screen)
+		if fixed.control_screen >= 0:
+			_fullscreen(touch_window, fixed.control_screen)
+		else:
+			# 모니터가 2개뿐이면 터치 화면은 2번 모니터 위에 작은 창으로
+			_small(touch_window, DisplayServer.screen_get_position(fixed.main_screen) + Vector2i(40, 40))
+	else:
+		# 시험 모드(또는 모니터가 1개): 작은 창 3개를 나란히
+		var origin := DisplayServer.screen_get_position(fixed.main_screen) + Vector2i(10, 60)
+		_small(root_window, origin)
+		_small(mat_window, origin + Vector2i(TEST_SIZE.x + 10, 0))
+		_small(touch_window, origin + Vector2i((TEST_SIZE.x + 10) * 2, 0))
+	mat_window.show()
+	touch_window.show()
+
+
+func _fullscreen(w: Window, screen: int) -> void:
+	w.mode = Window.MODE_WINDOWED
+	w.borderless = true
+	w.position = DisplayServer.screen_get_position(screen)
+	w.size = DisplayServer.screen_get_size(screen)
+	w.mode = Window.MODE_FULLSCREEN
+
+
+func _small(w: Window, pos: Vector2i) -> void:
+	w.mode = Window.MODE_WINDOWED
+	w.borderless = false
+	w.size = TEST_SIZE
+	w.position = pos
+
+
+# ================== 키 ==================
+
+func _on_window_input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key := event as InputEventKey
+	match key.keycode:
+		KEY_F10:
+			if key.pressed:
+				admin.press(Time.get_ticks_msec())
+			else:
+				admin.release()
+		KEY_F11:
+			if key.pressed and not key.echo:
+				toggle_test_mode()
+		KEY_F2:
+			if key.pressed and not key.echo:
+				open_settings()
+
+
+func toggle_test_mode() -> void:
+	display.load_saved()
+	display.test_mode = not display.test_mode
+	display.save()
+	apply_layout()
+
+
+func open_settings() -> void:
+	if get_tree().root.has_node("SettingsMenu"):
+		return
+	display.load_saved()
+	var menu := SettingsMenu.new()
+	menu.name = "SettingsMenu"
+	menu.setup(display)
+	menu.saved.connect(apply_layout)
+	add_child(menu)
+	menu.position = DisplayServer.screen_get_position(display.fixed_for(DisplayServer.get_screen_count()).main_screen) + Vector2i(100, 100)
+	menu.show()
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if admin.is_holding():
+		_hold_label.visible = true
+		_hold_label.text = "끄는 중... F10 을 계속 누르세요 (%d%%)" % int(admin.progress(now) * 100.0)
+	else:
+		_hold_label.visible = false
+	if admin.check(now):
+		ask_quit()
+
+
+# ================== 끌까요? ==================
+
+func ask_quit() -> void:
+	if is_instance_valid(_quit_dialog):
+		return
+	_quit_dialog = Window.new()
+	_quit_dialog.title = "끌까요?"
+	_quit_dialog.size = Vector2i(800, 360)
+	_quit_dialog.wrap_controls = false
+	_quit_dialog.close_requested.connect(_quit_dialog.queue_free)
+	var bg := ColorRect.new()
+	bg.color = Color(0.15, 0.1, 0.1)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_quit_dialog.add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 30
+	box.offset_right = -30
+	box.offset_top = 30
+	box.offset_bottom = -30
+	box.add_theme_constant_override("separation", 30)
+	var label := Label.new()
+	label.text = "런처를 끌까요?"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 56)
+	box.add_child(label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 30)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var yes := Button.new()
+	yes.text = "예, 끄기"
+	var no := Button.new()
+	no.text = "아니요"
+	for b: Button in [yes, no]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 44)
+		row.add_child(b)
+	yes.pressed.connect(func() -> void: get_tree().quit())
+	no.pressed.connect(_quit_dialog.queue_free)
+	box.add_child(row)
+	_quit_dialog.add_child(box)
+	add_child(_quit_dialog)
+	_quit_dialog.position = DisplayServer.screen_get_position(display.fixed_for(DisplayServer.get_screen_count()).main_screen) + Vector2i(200, 200)
+	_quit_dialog.show()
