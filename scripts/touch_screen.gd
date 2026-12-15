@@ -7,25 +7,38 @@ signal start_pressed(info: GameInfo)
 
 var grid: CardGrid
 var selected: GameInfo
+var _empty: Label
 var _start: Button
 var _notice: Label
 var _notice_timer: SceneTreeTimer
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
 	bg.color = Color(0.97, 0.97, 0.94)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var title := Label.new()
-	title.text = "⛳ " + ScreenViews.TITLE
-	title.position = Vector2(60, 15)
+	title.text = ScreenViews.TITLE
+	title.position = Vector2(160, 15)
 	title.add_theme_font_size_override("font_size", 64)
 	title.add_theme_color_override("font_color", Color(0.1, 0.2, 0.35))
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(title)
+	var tex := ScreenViews.logo(true)
+	if tex:
+		add_child(ScreenViews.picture(tex, Vector2(50, 10), Vector2(90, 90)))
+	_empty = Label.new()
+	_empty.text = "게임 폴더가 없어요. F2에서 확인해 주세요"
+	_empty.position = Vector2(0, 430)
+	_empty.size = Vector2(1920, 120)
+	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty.add_theme_font_size_override("font_size", 64)
+	_empty.add_theme_color_override("font_color", Color(0.45, 0.3, 0.1))
+	_empty.visible = false
+	add_child(_empty)
 	grid = CardGrid.new()
 	grid.position = Vector2(0, 110)
 	add_child(grid)
@@ -61,6 +74,7 @@ func _notice_style() -> StyleBoxFlat:
 
 func set_games(list: Array[GameInfo]) -> void:
 	grid.set_games(list)
+	_empty.visible = list.is_empty()
 	clear_selection()
 
 

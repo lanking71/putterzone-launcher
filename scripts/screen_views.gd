@@ -1,33 +1,30 @@
 class_name ScreenViews
 extends RefCounted
-## 1번 화면(매트) 내용. 2번은 monitor_view.gd, 3번은 touch_screen.gd 예요.
+## 화면 3개가 같이 쓰는 것: 제목 글자, 로고 그림.
 
 const TITLE := "퍼터존 게임 천국"
+const LOGO_WHITE := "res://assets/ui/start_logo.png"
+const LOGO_COLOR := "res://assets/ui/start_logo_color.png"
+const FRIENDS := ["penguin", "seal", "turtle", "octopus", "dolphin", "crab", "seahorse", "whale"]
 
 
-static func _fill(parent: Control, bg: Color) -> void:
-	parent.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var rect := ColorRect.new()
-	rect.color = bg
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	parent.add_child(rect)
+## 로고 그림 (없으면 null). 흰색 로고는 검은 바탕용, 컬러 로고는 밝은 바탕용.
+static func logo(color: bool) -> Texture2D:
+	var path := LOGO_COLOR if color else LOGO_WHITE
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
-static func _label(text: String, size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	return label
+static func friend(id: String) -> Texture2D:
+	var path := "res://assets/characters/%s.png" % id
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
-## 1번 화면 (프로젝터 → 매트): 검은 바탕에 흰 글씨
-static func build_mat() -> Control:
-	var root := Control.new()
-	_fill(root, Color.BLACK)
-	root.add_child(_label(TITLE, 200, Color.WHITE))
-	return root
+static func picture(texture: Texture2D, pos: Vector2, size: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = texture
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE  # 먼저! (안 하면 그림 크기보다 작게 못 줄여요)
+	r.position = pos
+	r.size = size
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r

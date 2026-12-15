@@ -25,10 +25,10 @@ func setup(display: DisplaySettings) -> void:
 func _build() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color(0.12, 0.14, 0.2)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 30
 	box.offset_right = -30
 	box.offset_top = 20

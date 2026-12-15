@@ -24,17 +24,17 @@ func setup(game: GameInfo) -> void:
 		pic.texture = texture
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(pic)
 	else:
 		var bg := ColorRect.new()
 		bg.color = _color_for(info.category[0] if info.category.size() > 0 else info.id)
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(bg)
 		var big := _label(info.game_name, 64, Color.WHITE)
-		big.set_anchors_preset(Control.PRESET_FULL_RECT)
+		big.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		big.offset_bottom = -90
 		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -30,7 +30,7 @@ func _ready() -> void:
 	_hold_label.visible = false
 	root_window.add_child.call_deferred(_hold_label)
 	touch = TouchScreen.new()
-	mat_window = _make_window("퍼터존 게임 천국 - 1번 매트", ScreenViews.build_mat())
+	mat_window = _make_window("퍼터존 게임 천국 - 1번 매트", MatView.new())
 	touch_window = _make_window("퍼터존 게임 천국 - 3번 터치", touch)
 	root_window.window_input.connect(_on_window_input)
 	stats.load_from(PlayStats.default_path())
@@ -47,6 +47,9 @@ func _ready() -> void:
 			runner.launch(info))
 	apply_layout.call_deferred()
 	load_games.call_deferred()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--capture="):
+			_capture.call_deferred(a.trim_prefix("--capture="))  # 개발용: 화면 3장을 png 로 저장하고 끝
 
 
 func _notification(what: int) -> void:
@@ -106,6 +109,19 @@ func _small(w: Window, pos: Vector2i) -> void:
 	w.borderless = false
 	w.size = TEST_SIZE
 	w.position = pos
+
+
+func _capture(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var wins := {"1_mat": mat_window, "2_monitor": get_window(), "3_touch": touch_window}
+	for w: Window in wins.values():
+		w.mode = Window.MODE_WINDOWED
+		w.size = Vector2i(1920, 1080)
+	await get_tree().create_timer(4.0).timeout
+	for key in wins:
+		var img: Image = (wins[key] as Window).get_texture().get_image()
+		img.save_png(dir.path_join("%s.png" % key))
+	get_tree().quit()
 
 
 # ================== 게임 도서관 ==================
@@ -206,10 +222,10 @@ func ask_quit() -> void:
 	_quit_dialog.close_requested.connect(_quit_dialog.queue_free)
 	var bg := ColorRect.new()
 	bg.color = Color(0.15, 0.1, 0.1)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_quit_dialog.add_child(bg)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 30
 	box.offset_right = -30
 	box.offset_top = 30
