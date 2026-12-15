@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_test_settings()
 	_test_admin_lock()
 	_test_assign_screens()
+	_test_mat_rotation()
 	print("통과 %d / 실패 %d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -63,3 +64,12 @@ func _test_assign_screens() -> void:
 	var c := Rect2i(3840, 0, 1080, 1920)
 	check("번호 바뀜", DisplaySettings.assign_screens([[1, b], [2, c], [0, a]], [c, a, b]), [2, 0, 1])
 	check("모니터 1개", DisplaySettings.assign_screens([[1, b], [0, a]], [a]), [0, 0])
+
+
+func _test_mat_rotation() -> void:
+	var mat := MatView.new()
+	mat.set_rotated(true)
+	check("매트 180도 켜면 돌아감", is_equal_approx(mat.rotation, PI), true)
+	mat.set_rotated(false)
+	check("끄면 똑바로", mat.rotation, 0.0)
+	mat.free()

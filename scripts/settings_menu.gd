@@ -9,13 +9,14 @@ var _mat_pick: OptionButton
 var _main_pick: OptionButton
 var _touch_pick: OptionButton
 var _test_check: CheckButton
+var _rotate_check: CheckButton
 var _summary: Label
 
 
 func setup(display: DisplaySettings) -> void:
 	_display = display
 	title = "화면 설정"
-	size = Vector2i(1000, 760)
+	size = Vector2i(1000, 860)
 	wrap_controls = false
 	exclusive = false
 	close_requested.connect(hide_and_free)
@@ -45,6 +46,11 @@ func _build() -> void:
 	_test_check.add_theme_font_size_override("font_size", 26)
 	_test_check.custom_minimum_size.y = 70
 	box.add_child(_test_check)
+	_rotate_check = CheckButton.new()
+	_rotate_check.text = "1번 화면(매트) 180도 돌리기"
+	_rotate_check.add_theme_font_size_override("font_size", 26)
+	_rotate_check.custom_minimum_size.y = 70
+	box.add_child(_rotate_check)
 	_summary = _text("", 22)
 	box.add_child(_summary)
 	var row := HBoxContainer.new()
@@ -109,6 +115,7 @@ func _load_into_widgets() -> void:
 	_select(_main_pick, _display.main_screen)
 	_select(_touch_pick, _display.control_screen)
 	_test_check.button_pressed = _display.test_mode
+	_rotate_check.button_pressed = _display.mat_rotate_180
 	_summary.text = _display.summary(DisplayServer.get_screen_count())
 
 
@@ -122,6 +129,7 @@ func _on_save() -> void:
 	_display.main_screen = _value(_main_pick)
 	_display.control_screen = _value(_touch_pick)
 	_display.test_mode = _test_check.button_pressed
+	_display.mat_rotate_180 = _rotate_check.button_pressed
 	_display.save()
 	saved.emit()
 	hide_and_free()

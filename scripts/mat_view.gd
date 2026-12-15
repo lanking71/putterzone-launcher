@@ -5,6 +5,12 @@ extends Control
 const LOGO_SIZE := 760.0
 
 
+## 매트 180도 돌리기 설정(F2)이 켜져 있으면 true. 이 화면 전체를 돌려요. (2번·3번 화면은 안 돌려요)
+func set_rotated(on: bool) -> void:
+	pivot_offset = Vector2(960, 540)
+	rotation = PI if on else 0.0
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
