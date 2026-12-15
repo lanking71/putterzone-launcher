@@ -104,6 +104,10 @@ func _initialize() -> void:
 	check("14일 전은 NEW", info.is_new(day), true)
 	info.added = "2026-10-01"
 	check("오래되면 NEW 아님", info.is_new(day), false)
+	# 어디를 훑나: exe 로 켜면 exe 옆 games 만 (dev 목록이 있어도 무시), 에디터면 dev 목록, 없으면 프로젝트 games
+	check("exe: games 만", GameLibrary.roots_for(false, "D:/putting_games", "D:/proj", ["D:/x"]), ["D:/putting_games/games"])
+	check("에디터: dev 목록", GameLibrary.roots_for(true, "C:/godot", "D:/proj", ["D:/x", "D:/y"]), ["D:/x", "D:/y"])
+	check("에디터: dev 없으면 프로젝트 games", GameLibrary.roots_for(true, "C:/godot", "D:/proj", []), ["D:/proj/games"])
 	# 켠 횟수
 	var stats := PlayStats.new()
 	stats.load_from(tmp.path_join("play_stats.json"))

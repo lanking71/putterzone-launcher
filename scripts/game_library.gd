@@ -1,8 +1,8 @@
 class_name GameLibrary
 extends RefCounted
 ## 게임 도서관: 게임 폴더들을 훑어서 game.json 을 읽어요. (exe 는 열지 않고, 파일이 있는지만 봐요)
-## - exe 실행: 런처 exe 옆 games/*/game.json
-## - 에디터 실행: settings/dev_games.cfg 의 폴더들
+## - exe 실행: 런처 exe 옆 games/*/game.json (이것만)
+## - 에디터 실행: settings/dev_games.cfg 의 폴더들 (없으면 프로젝트 폴더의 games/)
 ## 읽은 결과는 settings/game_index.json 에 저장하고, game.json 수정 시간이 같으면 다시 안 읽어요.
 
 const INDEX_NAME := "game_index.json"
@@ -13,16 +13,28 @@ var reread := 0                     ## 이번에 실제로 game.json 을 다시 
 
 
 ## 훑을 폴더 목록을 정해요.
+## - exe 로 실행: **exe 옆 games\ 폴더만** 봐요. (dev_games.cfg 가 있어도 안 봐요)
+## - 에디터로 실행: settings/dev_games.cfg 의 폴더들. 그 파일이 없으면 프로젝트 폴더의 games\
 static func default_roots() -> Array[String]:
-	var roots: Array[String] = []
+	var dev: Array = []
 	if OS.has_feature("editor"):
 		var cfg := ConfigFile.new()
-		var path := SettingsStore.location().path_join("dev_games.cfg")
-		if cfg.load(path) == OK:
-			for p in cfg.get_value("folders", "paths", []):
-				roots.append(str(p))
+		if cfg.load(SettingsStore.location().path_join("dev_games.cfg")) == OK:
+			dev = cfg.get_value("folders", "paths", [])
+	return roots_for(OS.has_feature("editor"), OS.get_executable_path().get_base_dir(),
+		ProjectSettings.globalize_path("res://"), dev)
+
+
+## default_roots 의 규칙만 따로 (시험하기 쉬워요)
+static func roots_for(is_editor: bool, exe_dir: String, project_dir: String, dev_paths: Array) -> Array[String]:
+	var roots: Array[String] = []
+	if not is_editor:
+		roots.append(exe_dir.path_join("games"))
+	elif not dev_paths.is_empty():
+		for p in dev_paths:
+			roots.append(str(p))
 	else:
-		roots.append(OS.get_executable_path().get_base_dir().path_join("games"))
+		roots.append(project_dir.path_join("games"))
 	return roots
 
 
