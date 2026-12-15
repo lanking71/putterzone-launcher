@@ -9,6 +9,11 @@ var display := DisplaySettings.new()
 var admin := AdminLock.new()
 var mat_window: Window
 var touch_window: Window
+var library := GameLibrary.new()
+var stats := PlayStats.new()
+var runner := GameRunner.new()
+var monitor: MonitorView
+var touch: TouchScreen
 var _quit_dialog: Window
 var _hold_label: Label
 
@@ -17,16 +22,31 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false  # Alt+F4, 창 닫기로는 안 꺼져요
 	var root_window := get_window()
 	root_window.title = "퍼터존 게임 천국 - 2번 큰 모니터"
-	root_window.add_child.call_deferred(ScreenViews.build_monitor())
+	monitor = MonitorView.new()
+	root_window.add_child.call_deferred(monitor)
 	_hold_label = Label.new()
 	_hold_label.add_theme_font_size_override("font_size", 40)
 	_hold_label.position = Vector2(40, 20)
 	_hold_label.visible = false
 	root_window.add_child.call_deferred(_hold_label)
+	touch = TouchScreen.new()
 	mat_window = _make_window("퍼터존 게임 천국 - 1번 매트", ScreenViews.build_mat())
-	touch_window = _make_window("퍼터존 게임 천국 - 3번 터치", ScreenViews.build_touch())
+	touch_window = _make_window("퍼터존 게임 천국 - 3번 터치", touch)
 	root_window.window_input.connect(_on_window_input)
+	stats.load_from(PlayStats.default_path())
+	runner.stats = stats
+	add_child(runner)
+	runner.started.connect(_on_game_started)
+	runner.failed.connect(_on_game_failed)
+	runner.finished.connect(_on_game_finished)
+	touch.game_selected.connect(func(info: GameInfo) -> void:
+		if not runner.is_running():
+			monitor.show_game(info))
+	touch.start_pressed.connect(func(info: GameInfo) -> void:
+		if not runner.is_running():  # 켜져 있는 동안은 무시
+			runner.launch(info))
 	apply_layout.call_deferred()
+	load_games.call_deferred()
 
 
 func _notification(what: int) -> void:
@@ -86,6 +106,41 @@ func _small(w: Window, pos: Vector2i) -> void:
 	w.borderless = false
 	w.size = TEST_SIZE
 	w.position = pos
+
+
+# ================== 게임 도서관 ==================
+
+func load_games() -> void:
+	library.scan(GameLibrary.default_roots(), SettingsStore.location().path_join(GameLibrary.INDEX_NAME))
+	for problem in library.problems:
+		LauncherLog.line("못 쓰는 게임: " + problem)
+	touch.set_games(library.games)
+	print("[런처] 게임 %d개 (못 쓰는 게임 %d개, 새로 읽은 것 %d개)" % [library.games.size(), library.problems.size(), library.reread])
+
+
+# ================== 게임 켜기 / 돌아오기 ==================
+
+func _on_game_started(_info: GameInfo) -> void:
+	mat_window.hide()
+	touch_window.hide()
+	get_window().mode = Window.MODE_MINIMIZED
+	AudioServer.set_bus_mute(0, true)
+	OS.low_processor_usage_mode = true
+
+
+func _on_game_failed(_info: GameInfo) -> void:
+	touch.show_notice("게임을 켜지 못했어요", 5.0)
+
+
+func _on_game_finished(_info: GameInfo, _seconds: float, quick: bool) -> void:
+	AudioServer.set_bus_mute(0, false)
+	OS.low_processor_usage_mode = false
+	apply_layout()
+	get_window().grab_focus()
+	touch.clear_selection()
+	monitor.clear()
+	if quick:
+		touch.show_notice("게임이 바로 꺼졌어요. 파일을 확인해 주세요", 8.0)
 
 
 # ================== 키 ==================
