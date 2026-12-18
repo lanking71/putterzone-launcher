@@ -79,7 +79,7 @@ func _build() -> void:
 		_orient_pick.set_item_metadata(_orient_pick.item_count - 1, o[0])
 	box.add_child(_orient_pick)
 	_test_check = CheckButton.new()
-	_test_check.text = "시험 모드 (작은 창 3개, 집 PC용)  — F11 로도 바꿔요"
+	_test_check.text = "시험 모드 (작은 창 3개)  — F11 로도 바꿔요"
 	_test_check.add_theme_font_size_override("font_size", 26)
 	_test_check.custom_minimum_size.y = 58
 	box.add_child(_test_check)
