@@ -5,8 +5,9 @@
 import json
 from pathlib import Path
 
+# 인원 규칙: 빙고만 [1, 2], 나머지 게임은 모두 [1, 4]
 GAMES = [
-    ("D:/seotda_release", {"id": "seotda", "name": "섯다", "name_en": "SUTDA", "exe": "seotda_putting.exe", "category": ["hwatu"], "players": [2, 5]}),
+    ("D:/seotda_release", {"id": "seotda", "name": "섯다", "name_en": "SUTDA", "exe": "seotda_putting.exe", "category": ["hwatu"], "players": [1, 4]}),
     ("D:/bowling_release", {"id": "bowling", "name": "볼링", "name_en": "BOWLING", "exe": "bowling_putting.exe", "category": ["sports"], "players": [1, 4]}),
     ("D:/darts_release", {"id": "darts", "name": "다트", "name_en": "DART", "exe": "darts_putting.exe", "category": ["sports"], "players": [1, 4]}),
 ]
