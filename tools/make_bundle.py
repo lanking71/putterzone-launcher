@@ -151,6 +151,24 @@ def discover(pattern: str) -> tuple:
     return games, skipped_dirs, errors
 
 
+def apply_exclude(games: list, extra: list) -> tuple:
+    """제외 목록(tools/bundle_exclude.json + --exclude)에 있는 id 를 빼요. (남은 게임, 뺀 id 목록)"""
+    ids = set(extra)
+    f = Path(__file__).with_name("bundle_exclude.json")
+    if f.is_file():
+        ids |= {str(i) for i in json.loads(f.read_text(encoding="utf-8-sig")).get("exclude", [])}
+    return [g for g in games if g[0] not in ids], sorted(ids)
+
+
+def remove_excluded(dest: Path, excluded: list) -> None:
+    """묶음 games\\ 안에 남아 있는 제외된 게임 폴더를 지워요."""
+    for gid in excluded:
+        d = dest / "games" / gid
+        if d.is_dir() and d.parent.name == "games":
+            shutil.rmtree(d)
+            say("   %s: 묶음에서 지웠어요" % gid)
+
+
 def check_all(games: list, lenient: bool) -> bool:
     ok = True
     for gid, path in games:
@@ -278,6 +296,7 @@ def main() -> int:
     ap.add_argument("--skip-tests", action="store_true")
     ap.add_argument("--skip-launcher", action="store_true")
     ap.add_argument("--no-zip", action="store_true")
+    ap.add_argument("--exclude", action="append", default=[], help="묶음에서 뺄 게임 id (여러 번 가능). tools/bundle_exclude.json 도 읽어요")
     ap.add_argument("--lenient", action="store_true", help="경고는 봐줘요")
     args = ap.parse_args()
     dest = Path(args.dest)
@@ -296,6 +315,9 @@ def main() -> int:
         say("   건너뜀 (game.json 없음): %s" % p)
     for e in errors:
         say("   오류: " + e)
+    games, excluded = apply_exclude(games, args.exclude)
+    if excluded:
+        say("   묶음에서 뺌: %s" % ", ".join(excluded))
     say("   찾은 게임 %d개: %s" % (len(games), ", ".join(g for g, _ in games)))
     if errors or not games:
         say("\n게임 목록에 문제가 있어서 멈췄어요. 아무것도 바꾸지 않았어요.")
@@ -314,6 +336,7 @@ def main() -> int:
     elif not export_launcher(godot, dest):
         return 1
     copy_games(games, dest)
+    remove_excluded(dest, excluded)
     write_guide(dest, games)
     if not args.no_zip:
         make_zip(dest)

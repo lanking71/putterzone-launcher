@@ -1,4 +1,4 @@
 {
   "_설명": "F2 '게임 순서 바꾸기' 로 저장하기 전에 쓰는 처음 순서예요. game.json 의 id 를 적어요. 여기 없는 게임은 그 뒤에 가나다순.",
-  "order": ["samok", "darts", "badugi", "bowling", "seotda", "pocketball9"]
+  "order": ["bingo", "darts", "badugi", "bowling", "seotda", "pocketball9"]
 }
