@@ -18,6 +18,11 @@
  6. 설치방법.txt 를 <dest> 에 넣어요.
  7. 현장 복사용 <dest>_YYYYMMDD.zip (settings 는 안 들어감)
 
+공용 매트 맞춤 파일 settings\\mat_shared.cfg (게임들이 C 로 맞춘 값을 같이 쓰는 파일)는 **절대** 덮어쓰거나 지우지 않아요.
+ - 묶음 폴더 바로 아래 settings\\ 는 만들기 내내 건드리지 않아요 (복사도, 지우기도, zip 도).
+ - 게임 폴더 안이든 어디든 mat_shared.cfg(.bak/.tmp 포함)는 복사·zip 에 넣지 않고, 지우지도 않아요.
+ - 끝날 때 만들기 전과 똑같은지 다시 확인하고, 달라졌으면 멈춰요.
+
 끝나면 0, 문제가 있으면 1.
 """
 import argparse
@@ -43,6 +48,9 @@ SKIP_FILES = ["*.zip", "*.console.exe", "*.tmp", "*.temp", "*.log", "*.bak", "*.
               "Thumbs.db", "desktop.ini", ".DS_Store", "~*", "*.pyc"]
 SKIP_DIRS = ["__pycache__", ".git", "export", "backup", "broken"]
 TOP_LEVEL_SKIP_DIRS = ["settings"]   # 게임 폴더 바로 아래의 settings 는 따로 다뤄요
+# 여러 게임이 같이 쓰는 매트 맞춤 파일(C 값). 현장 PC 의 값이라 묶음이 덮어쓰거나 지우면 안 돼요.
+SHARED_MAT_FILE = "mat_shared.cfg"
+SKIP_FILES.append(SHARED_MAT_FILE + "*")   # .bak / .tmp 도 (복사·zip 에서 빼요)
 
 
 def say(text: str = "") -> None:
@@ -58,6 +66,30 @@ def find_godot() -> str:
         if found:
             return found[-1]
     return shutil.which("godot") or ""
+
+
+def is_shared_mat(name: str) -> bool:
+    """mat_shared.cfg 와 그 .bak / .tmp 인지"""
+    return name.startswith(SHARED_MAT_FILE)
+
+
+def shared_snapshot(dest: Path) -> dict:
+    """dest 아래(어디든)에 있는 mat_shared.cfg* 의 크기·수정 시각·내용 지문. 만들기 전후 비교용."""
+    found = {}
+    if dest.is_dir():
+        for dirpath, _dirs, files in os.walk(dest):
+            for name in files:
+                if is_shared_mat(name):
+                    p = Path(dirpath) / name
+                    st = p.stat()
+                    found[str(p.relative_to(dest))] = (st.st_size, st.st_mtime_ns, p.read_bytes())
+    return found
+
+
+def shared_changed(before: dict, dest: Path) -> list:
+    """만들기 전에 있던 mat_shared.cfg* 중 사라졌거나 바뀐 것 (없으면 빈 목록)"""
+    after = shared_snapshot(dest)
+    return sorted(rel for rel, value in before.items() if after.get(rel) != value)
 
 
 def skipped(name: str, is_dir: bool) -> bool:
@@ -84,10 +116,13 @@ def run_tests(godot: str) -> bool:
         if not good:
             ok = False
             say("\n".join("      " + l for l in out.strip().splitlines()[-10:]))
-    done = subprocess.run([sys.executable, str(ROOT / "tests" / "test_check_game_json.py")],
-                          capture_output=True, encoding="utf-8", errors="replace")
-    say("   %s test_check_game_json.py" % ("통과" if done.returncode == 0 else "실패"))
-    return ok and done.returncode == 0
+    for test in sorted((ROOT / "tests").glob("test_*.py")):
+        done = subprocess.run([sys.executable, str(test)], capture_output=True, encoding="utf-8", errors="replace")
+        say("   %s %s" % ("통과" if done.returncode == 0 else "실패", test.name))
+        if done.returncode != 0:
+            ok = False
+            say("\n".join("      " + l for l in (done.stdout + done.stderr).strip().splitlines()[-10:]))
+    return ok
 
 
 # ---------------- 2~3. 게임 찾기와 검사 ----------------
@@ -182,6 +217,8 @@ def mirror_game(src: Path, dst: Path) -> tuple:
                 dirnames[:] = [d for d in dirnames if d not in TOP_LEVEL_SKIP_DIRS]
             for name in filenames:
                 rel = rel_dir / name
+                if is_shared_mat(name):
+                    continue   # 공용 매트 맞춤 파일은 어디에 있든 지우지 않아요
                 if rel not in wanted:
                     (dst / rel).unlink()
                     removed += 1
@@ -268,6 +305,7 @@ def main() -> int:
         say("\n검사에 실패해서 멈췄어요. 아무것도 바꾸지 않았어요. 게임 저장소에서 /export 를 다시 해 보세요.")
         return 1
 
+    shared_before = shared_snapshot(dest)   # 끝에서 공용 매트 맞춤 파일이 그대로인지 확인해요
     if args.skip_launcher:
         say("4) 런처 exe: 건너뜀 (--skip-launcher)")
         if not (dest / EXE_NAME).is_file():
@@ -279,6 +317,11 @@ def main() -> int:
     write_guide(dest, games)
     if not args.no_zip:
         make_zip(dest)
+    broken = shared_changed(shared_before, dest)
+    if broken:
+        say("\n이상해요! 공용 매트 맞춤 파일이 바뀌거나 사라졌어요: %s" % ", ".join(broken))
+        say("D:\\putting_games\\settings 를 확인해 주세요. (이 묶음을 현장에 복사하지 마세요)")
+        return 1
     say("\n끝! %s 를 USB 로 복사하면 돼요. (또는 위의 zip)" % dest)
     return 0
 
