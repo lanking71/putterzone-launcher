@@ -25,7 +25,8 @@ var _t := 0.0
 var _phase := randf() * TAU
 
 
-func setup(game: GameInfo, popular := false) -> void:
+## now_unix: 시험용. 현재 시각을 정해 두고 싶을 때만 넣어요. (-1 이면 진짜 지금)
+func setup(game: GameInfo, popular := false, now_unix := -1) -> void:
 	info = game
 	custom_minimum_size = CARD_SIZE
 	size = CARD_SIZE
@@ -103,7 +104,7 @@ func setup(game: GameInfo, popular := false) -> void:
 		add_child(min_label)
 	# 5) 리본
 	var ribbon_y := 24.0
-	if info.is_new():
+	if info.is_new(now_unix):
 		var r := Ribbon.new()
 		r.position = Vector2(20, ribbon_y)
 		add_child(r)

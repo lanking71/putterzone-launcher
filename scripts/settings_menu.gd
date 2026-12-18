@@ -16,13 +16,20 @@ var _orient_pick: OptionButton
 var _fx_pick: OptionButton
 var _music_check: CheckButton
 var _summary: Label
+var _count_label: Label
+var _hint_label: Label
 
 
 func setup(display: DisplaySettings, games: Array[GameInfo] = []) -> void:
 	_display = display
 	_games = games
 	title = "화면 설정"
-	size = Vector2i(1000, 1010)
+	# 크기를 못 박지 않아요: 마우스가 있는 모니터의 작업 영역(작업 표시줄 뺀 곳) 90% 안, 가운데에 놓아요.
+	# usable rect 는 Windows 배율이 적용된 "실제 화면 픽셀" 이라서 배율이 125%·150% 여도 그 안에 들어가요.
+	# (그래서 content_scale_factor 로 나누지 않아요. 나누면 터치 글씨가 작아져요)
+	var rect := DisplaySettings.centered_rect(DisplaySettings.usable_for_dialog(), Vector2i(1000, 1010))
+	size = rect.size
+	position = rect.position
 	wrap_controls = false
 	exclusive = false
 	close_requested.connect(hide_and_free)
@@ -34,19 +41,29 @@ func _build() -> void:
 	bg.color = Color(0.12, 0.14, 0.2)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var outer := VBoxContainer.new()   # 위: 스크롤되는 내용 / 아래: 버튼 줄(항상 보여요)
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.offset_left = 30
+	outer.offset_right = -30
+	outer.offset_top = 16
+	outer.offset_bottom = -16
+	outer.add_theme_constant_override("separation", 10)
+	add_child(outer)
 	var scroll := ScrollContainer.new()   # 줄이 많아도 잘리지 않게 위아래로 밀어서 볼 수 있어요
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.offset_left = 30
-	scroll.offset_right = -30
-	scroll.offset_top = 20
-	scroll.offset_bottom = -20
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
+	outer.add_child(scroll)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
 	scroll.add_child(box)
 	box.add_child(_text("화면 설정  (어느 모니터에 어느 화면을 띄울까요?)", 30))
+	box.add_child(_button("🔢 모니터 번호 보기 (5초)", func() -> void: ScreenIdentify.show_on(self)))
+	_count_label = _text("", 40)
+	box.add_child(_count_label)
+	_hint_label = _text("Windows 디스플레이 설정에서 '이 디스플레이 확장' 인지 보세요. '복제' 면 한 개로 셉니다.", 24)
+	_hint_label.add_theme_color_override("font_color", Color(1, 0.8, 0.3))
+	box.add_child(_hint_label)
 	var count := DisplayServer.get_screen_count()
 	_mat_pick = _screen_pick(box, "1번 화면 (매트 · 프로젝터)", count, false)
 	_main_pick = _screen_pick(box, "2번 화면 (큰 모니터)", count, false)
@@ -88,10 +105,10 @@ func _build() -> void:
 	var featured_btn := _button("⭐ 추천 게임 고르기", _open_featured)
 	box.add_child(featured_btn)
 	_summary = _text("", 22)
-	box.add_child(_summary)
-	var row := HBoxContainer.new()
+	outer.add_child(_summary)
+	var row := HBoxContainer.new()   # 스크롤 밖, 창 맨 아래
 	row.add_theme_constant_override("separation", 14)
-	box.add_child(row)
+	outer.add_child(row)
 	row.add_child(_button("처음 설정으로", _on_reset))
 	row.add_child(_button("저장하고 닫기", _on_save))
 	row.add_child(_button("취소", hide_and_free))
@@ -122,7 +139,15 @@ func _screen_pick(parent: Control, label: String, count: int, is_touch: bool) ->
 	pick.custom_minimum_size.y = 64
 	pick.add_theme_font_size_override("font_size", 28)
 	pick.get_popup().add_theme_font_size_override("font_size", 28)
-	if is_touch:
+	pick.set_meta("is_touch", is_touch)
+	_fill_pick(pick, count)
+	parent.add_child(pick)
+	return pick
+
+
+func _fill_pick(pick: OptionButton, count: int) -> void:
+	pick.clear()
+	if pick.get_meta("is_touch", false):
 		pick.add_item("자동 (남는 모니터)")
 		pick.set_item_metadata(pick.item_count - 1, DisplaySettings.CONTROL_AUTO)
 		pick.add_item("안 띄움")
@@ -130,11 +155,28 @@ func _screen_pick(parent: Control, label: String, count: int, is_touch: bool) ->
 	for i in range(count):
 		pick.add_item(DisplaySettings.screen_label(i))
 		pick.set_item_metadata(pick.item_count - 1, i)
-	parent.add_child(pick)
-	return pick
+
+
+## 모니터를 꽂거나 뺐을 때 목록을 새로 만들어요. (고르고 있던 것은 그대로 두려고 해요)
+func refresh_screens() -> void:
+	var count := DisplayServer.get_screen_count()
+	for pick in [_mat_pick, _main_pick, _touch_pick]:
+		var keep := _value(pick)
+		_fill_pick(pick, count)
+		_select(pick, keep)
+	_update_count_label()
+	_summary.text = _display.summary(count)
+
+
+func _update_count_label() -> void:
+	var count := DisplayServer.get_screen_count()
+	_count_label.text = "찾은 모니터: %d개" % count
+	_hint_label.visible = count < 4
 
 
 func _select(pick: OptionButton, value: int) -> void:
+	if pick.item_count == 0:
+		return
 	for i in range(pick.item_count):
 		if int(pick.get_item_metadata(i)) == value:
 			pick.select(i)
@@ -143,6 +185,8 @@ func _select(pick: OptionButton, value: int) -> void:
 
 
 func _value(pick: OptionButton) -> int:
+	if pick.selected < 0:
+		return DisplaySettings.CONTROL_AUTO
 	return int(pick.get_item_metadata(pick.selected))
 
 
@@ -156,6 +200,7 @@ func _load_into_widgets() -> void:
 	_select(_fx_pick, Fx.level)
 	_music_check.button_pressed = Fx.music_on
 	_summary.text = _display.summary(DisplayServer.get_screen_count())
+	_update_count_label()
 
 
 func _open_featured() -> void:

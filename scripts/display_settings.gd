@@ -40,8 +40,9 @@ var control_screen_rect := Rect2i()
 
 ## 저장된 값을 불러와요. 없으면 기본값: 진행 = 첫 번째 모니터, 매트 = 두 번째 모니터
 func load_saved() -> void:
-	mat_screen = int(SettingsStore.get_value("display", "mat_screen", mat_screen))
-	main_screen = int(SettingsStore.get_value("display", "main_screen", main_screen))
+	var first := default_screens(DisplayServer.get_screen_count(), DisplayServer.get_primary_screen())
+	mat_screen = int(SettingsStore.get_value("display", "mat_screen", first[0]))
+	main_screen = int(SettingsStore.get_value("display", "main_screen", first[1]))
 	test_mode = bool(SettingsStore.get_value("display", "test_mode", test_mode))
 	# 키 이름을 바꿨어요(mat_rotate): 기본 방향을 180도 뒤집기 전에 저장된 예전 값(mat_rotate_180)은 무시해요.
 	mat_rotate_180 = bool(SettingsStore.get_value("display", "mat_rotate", mat_rotate_180))
@@ -73,8 +74,9 @@ func load_saved() -> void:
 
 ## 처음 설정으로 되돌려요. (모니터가 이상하게 잡힐 때 F2 "처음 설정으로" 버튼)
 func reset_screens() -> void:
-	mat_screen = 1
-	main_screen = 0
+	var first := default_screens(DisplayServer.get_screen_count(), DisplayServer.get_primary_screen())
+	mat_screen = first[0]
+	main_screen = first[1]
 	control_screen = CONTROL_AUTO
 	test_mode = false
 	align_trapezoid = false
@@ -170,30 +172,115 @@ static func find_screen(saved_index: int, saved_rect: Rect2i, count: int) -> int
 	return saved_index
 
 
+## 처음(저장된 게 없을 때) 쓸 모니터: [1번 매트, 2번 화면]
+## - 모니터 4개 이상: 주 모니터(직원용)는 비우고, 주 모니터가 아닌 모니터 3개를 매트·2번·3번이 나눠 써요.
+## - 모니터 2~3개: 2번 화면 = 주 모니터, 1번 매트 = 주 모니터가 아닌 첫 모니터
+## - 모니터 1개: 둘 다 그 모니터
+## "0번이 주 모니터" 라고 믿지 않아요. (Godot 의 0번은 Windows 의 주 모니터가 아닐 수 있어요)
+static func default_screens(screen_count: int, primary: int) -> Array[int]:
+	var prim := primary if primary >= 0 and primary < screen_count else 0
+	var others: Array[int] = []
+	for i in range(screen_count):
+		if i != prim:
+			others.append(i)
+	if others.is_empty():
+		return [prim, prim]
+	if screen_count >= 4:
+		return [others[0], others[1]]
+	return [others[0], prim]
+
+
+## 3번 화면 "자동": 매트·2번이 안 쓰고, 주 모니터도 아닌 첫 모니터. 그런 게 없을 때만 주 모니터.
+## 그것도 이미 쓰고 있으면 CONTROL_OFF (2번 모니터 위에 작은 창으로 띄워요)
+static func auto_control_screen(screen_count: int, mat: int, main: int, primary: int) -> int:
+	var prim := primary if primary >= 0 and primary < screen_count else 0
+	for i in range(screen_count):
+		if i != mat and i != main and i != prim:
+			return i
+	if prim != mat and prim != main:
+		return prim
+	return CONTROL_OFF
+
+
 ## 모니터 개수에 맞게 번호를 고쳐요. (모니터를 뺐을 때 없는 번호를 고르지 않게)
-func fixed_for(screen_count: int) -> DisplaySettings:
+## primary: 주 모니터 번호 (-1 이면 Windows 에게 물어봐요. 시험할 때는 직접 넣어요)
+func fixed_for(screen_count: int, primary := -1) -> DisplaySettings:
+	if primary < 0:
+		primary = DisplayServer.get_primary_screen()
+	if primary >= screen_count:
+		primary = 0
 	var result := DisplaySettings.new()
 	result.test_mode = test_mode
 	result.mat_rotate_180 = mat_rotate_180
 	result.mat_full_window = mat_full_window
 	result.show_info = show_info
 	result.main_orientation = main_orientation
-	result.main_screen = main_screen if main_screen < screen_count else 0
-	result.mat_screen = mat_screen if mat_screen < screen_count else (1 if screen_count > 1 else 0)
-	if result.mat_screen == result.main_screen and mat_screen >= screen_count and screen_count > 1:
-		result.mat_screen = 1 if result.main_screen == 0 else 0  # 없는 모니터라서 바꿨는데 겹치면 다른 쪽으로
+	result.main_screen = main_screen if main_screen < screen_count else primary
+	if mat_screen < screen_count:
+		result.mat_screen = mat_screen
+	else:
+		# 없는 모니터: 주 모니터도 2번 화면도 아닌 첫 모니터, 없으면 2번 화면이 아닌 첫 모니터
+		result.mat_screen = result.main_screen
+		for i in range(screen_count):
+			if i != result.main_screen and i != primary:
+				result.mat_screen = i
+				break
+		if result.mat_screen == result.main_screen:
+			for i in range(screen_count):
+				if i != result.main_screen:
+					result.mat_screen = i
+					break
 	result.control_screen = control_screen
 	# 없는 모니터이거나 매트·진행과 같은 모니터를 고르면 자동으로 (창이 겹쳐서 가리지 않게)
 	if control_screen >= screen_count or control_screen == result.mat_screen or control_screen == result.main_screen:
 		result.control_screen = CONTROL_AUTO
 	if result.control_screen == CONTROL_AUTO:
-		# 매트도 진행도 안 쓰는 첫 번째 모니터 (없으면 안 띄움)
-		result.control_screen = CONTROL_OFF
-		for i in range(screen_count):
-			if i != result.mat_screen and i != result.main_screen:
-				result.control_screen = i
-				break
+		result.control_screen = auto_control_screen(screen_count, result.mat_screen, result.main_screen, primary)
 	return result
+
+
+## 시험 모드 작은 창 3개의 자리 [2번, 1번, 3번]. usable = 주 모니터에서 작업 표시줄을 뺀 영역.
+## 3개가 모니터 폭(또는 높이)보다 크면 같은 비율로 줄여서 다 들어가게 해요.
+static func test_window_rects(usable: Rect2i, portrait: bool) -> Array[Rect2i]:
+	const GAP := 10
+	const TOP := 60
+	var base := Vector2(420, 236)
+	var main_base := Vector2(236, 420) if portrait else base
+	var need_w := base.x * 3 + GAP * 4.0
+	var need_h := 420.0 + TOP + GAP
+	var s := minf(1.0, minf(float(usable.size.x) / need_w, float(usable.size.y) / need_h))
+	s = maxf(s, 0.1)
+	var pitch := (base.x + GAP) * s
+	var rects: Array[Rect2i] = []
+	for k in range(3):
+		var sz := (main_base if k == 0 else base) * s
+		var pos := Vector2(usable.position) + Vector2(GAP * s + pitch * k, TOP * s)
+		rects.append(Rect2i(Vector2i(pos), Vector2i(sz)))
+	return rects
+
+
+## 창 하나를 usable 영역 가운데에 놓는 자리. 크기 = min(원하는 크기, usable 의 90%)
+static func centered_rect(usable: Rect2i, want: Vector2i) -> Rect2i:
+	var limit := Vector2i(Vector2(usable.size) * 0.9)
+	var sz := Vector2i(mini(want.x, limit.x), mini(want.y, limit.y))
+	return Rect2i(usable.position + (usable.size - sz) / 2, sz)
+
+
+## 점(마우스)이 있는 모니터 번호. 어느 모니터에도 없으면 주 모니터.
+static func screen_at(point: Vector2i, rects: Array[Rect2i], primary: int) -> int:
+	for i in range(rects.size()):
+		if rects[i].has_point(point):
+			return i
+	return primary
+
+
+## 마우스가 있는 모니터의 작업 영역 (없으면 주 모니터). 설정 창·끄기 창을 놓을 때 써요.
+static func usable_for_dialog() -> Rect2i:
+	var rects: Array[Rect2i] = []
+	for i in range(DisplayServer.get_screen_count()):
+		rects.append(screen_rect(i))
+	var idx := screen_at(DisplayServer.mouse_get_position(), rects, DisplayServer.get_primary_screen())
+	return DisplayServer.screen_get_usable_rect(idx)
 
 
 ## 3번 화면(터치 메뉴) 창을 따로 띄우는지. 시험 모드에서는 끄지 않았으면 작은 창으로 띄워요.

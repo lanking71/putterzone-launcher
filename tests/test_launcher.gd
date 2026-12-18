@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_test_settings()
 	_test_admin_lock()
 	_test_assign_screens()
+	_test_four_monitors()
 	_test_mat_rotation()
 	_test_names_and_logos()
 	_test_fx_and_cards()
@@ -69,6 +70,70 @@ func _test_assign_screens() -> void:
 	check("모니터 1개", DisplaySettings.assign_screens([[1, b], [0, a]], [a]), [0, 0])
 
 
+## 모니터 4개 현장 (주 모니터가 0번이 아닌 경우 포함)
+func _test_four_monitors() -> void:
+	# 기본 자리: 2~3개면 2번 화면 = 주 모니터, 매트 = 주 모니터가 아닌 첫 모니터. 4개면 주 모니터는 비워요.
+	check("기본 자리 4개 주=0", DisplaySettings.default_screens(4, 0), [1, 2])
+	check("기본 자리 4개 주=2", DisplaySettings.default_screens(4, 2), [0, 1])
+	check("기본 자리 2개 주=1", DisplaySettings.default_screens(2, 1), [0, 1])
+	check("기본 자리 3개 주=1", DisplaySettings.default_screens(3, 1), [0, 1])
+	check("기본 자리 1개", DisplaySettings.default_screens(1, 0), [0, 0])
+	# 3번 화면 자동: 매트·2번이 안 쓰고 주 모니터도 아닌 첫 모니터, 없을 때만 주 모니터
+	check("자동 터치 4개 주=2", DisplaySettings.auto_control_screen(4, 0, 1, 2), 3)
+	check("자동 터치 4개 주=0", DisplaySettings.auto_control_screen(4, 1, 2, 0), 3)
+	check("자동 터치 4개 주=3 (앞 번호 먼저)", DisplaySettings.auto_control_screen(4, 1, 2, 3), 0)
+	check("자동 터치 3개: 남는 게 주 모니터뿐", DisplaySettings.auto_control_screen(3, 0, 1, 2), 2)
+	check("자동 터치 2개: 남는 게 없음", DisplaySettings.auto_control_screen(2, 0, 1, 1), DisplaySettings.CONTROL_OFF)
+	# fixed_for: 처음 상태(저장 없음)로 4개, 주 모니터가 2번
+	var d := DisplaySettings.new()
+	var first := DisplaySettings.default_screens(4, 2)
+	d.mat_screen = first[0]
+	d.main_screen = first[1]
+	d.control_screen = DisplaySettings.CONTROL_AUTO
+	var f := d.fixed_for(4, 2)
+	check("4개(주=2) 매트", f.mat_screen, 0)
+	check("4개(주=2) 2번 화면", f.main_screen, 1)
+	check("4개(주=2) 터치 자동", f.control_screen, 3)
+	check("4개(주=2) 주 모니터는 비어 있음", [f.mat_screen, f.main_screen, f.control_screen].has(2), false)
+	# 서로 다른 모니터를 써요
+	check("4개: 세 화면이 다 달라요", {f.mat_screen: 1, f.main_screen: 1, f.control_screen: 1}.size(), 3)
+	# 터치를 매트와 같은 모니터로 골라도 자동으로 바뀌어요
+	d.control_screen = 0
+	check("터치가 매트와 겹치면 자동", d.fixed_for(4, 2).control_screen, 3)
+	# 모니터를 뺐을 때: 없는 번호를 고르지 않아요 (주 모니터가 0번이 아님)
+	var e := DisplaySettings.new()
+	e.mat_screen = 3
+	e.main_screen = 3
+	e.control_screen = DisplaySettings.CONTROL_AUTO
+	var g := e.fixed_for(2, 1)
+	check("모니터 2개로 줄면 2번 화면은 주 모니터", g.main_screen, 1)
+	check("모니터 2개로 줄면 매트는 다른 모니터", g.mat_screen, 0)
+	check("모니터 2개로 줄면 터치 자동은 안 띄움", g.control_screen, DisplaySettings.CONTROL_OFF)
+	# 시험 모드 작은 창: 큰 모니터는 그대로, 좁은 모니터는 줄여서 다 들어가요
+	var big := DisplaySettings.test_window_rects(Rect2i(1920, 0, 1920, 1040), false)
+	check("시험 창 3개", big.size(), 3)
+	check("시험 창 큰 모니터: 원래 크기", big[0].size, Vector2i(420, 236))
+	check("시험 창은 주 모니터 안에서 시작", big[0].position.x >= 1920, true)
+	var narrow := Rect2i(0, 0, 800, 600)
+	for portrait in [false, true]:
+		for r in DisplaySettings.test_window_rects(narrow, portrait):
+			check("좁은 모니터에 들어감 %s" % r, Rect2i(0, 0, 800, 600).encloses(r), true)
+	check("좁으면 줄어듦", DisplaySettings.test_window_rects(narrow, false)[1].size.x < 420, true)
+	# 설정 창: 크기 = min(원하는 크기, usable 의 90%), 가운데
+	var usable := Rect2i(0, 0, 1920, 1040)
+	var c := DisplaySettings.centered_rect(usable, Vector2i(1000, 1010))
+	check("설정 창 높이는 90% 안", c.size.y, 936)
+	check("설정 창 너비는 그대로", c.size.x, 1000)
+	check("설정 창 가운데", c.position, Vector2i(460, 52))
+	var small_c := DisplaySettings.centered_rect(Rect2i(100, 50, 800, 600), Vector2i(1000, 1010))
+	check("작은 모니터면 90%", small_c.size, Vector2i(720, 540))
+	check("작은 모니터에서도 usable 안", Rect2i(100, 50, 800, 600).encloses(small_c), true)
+	# 마우스가 있는 모니터
+	var rects: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 1920, 1080)]
+	check("마우스가 2번째 모니터", DisplaySettings.screen_at(Vector2i(2000, 10), rects, 0), 1)
+	check("마우스가 어디에도 없으면 주 모니터", DisplaySettings.screen_at(Vector2i(-50, -50), rects, 1), 1)
+
+
 func _test_mat_rotation() -> void:
 	var mat := MatView.new()
 	mat.set_rotated(true)
@@ -108,9 +173,11 @@ func _test_fx_and_cards() -> void:
 	g.id = "t"
 	g.game_name = "시험 게임"
 	g.players = [1, 4]
-	g.added = Time.get_date_string_from_system()
+	# 날짜를 고정해요. (오늘이 며칠인지, 어느 나라 시간인지와 상관없이 같은 결과)
+	g.added = "2026-12-15"
+	var fixed_now := int(Time.get_unix_time_from_datetime_string("2026-12-18T12:00:00"))
 	var card := CardView.new()
-	card.setup(g, true)
+	card.setup(g, true, fixed_now)
 	var ribbons := 0
 	for c in card.get_children():
 		if c is Ribbon:

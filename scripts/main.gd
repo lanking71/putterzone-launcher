@@ -4,7 +4,7 @@ extends Node
 ## 런처는 볼트래커(TCP 9000)에 연결하지 않아요.
 
 const TEST_SIZE := Vector2i(420, 236)
-const TEST_SIZE_PORTRAIT := Vector2i(236, 420)
+const SCREEN_CHECK_SECONDS := 2.0   ## 모니터를 꽂거나 뺐는지 보는 주기
 
 var display := DisplaySettings.new()
 var admin := AdminLock.new()
@@ -20,6 +20,7 @@ var _quit_dialog: Window
 var _hold_label: Label
 var _orient_override := -1   ## 개발용 캡처: --orient=portrait / landscape (저장 안 함)
 var _starting := false   ## 시작 팡파레를 울리는 동안 true (두 번 눌러도 한 번만 켜요)
+var _last_screen_count := 0   ## apply_layout 때 모니터가 몇 개였는지
 
 
 func _ready() -> void:
@@ -54,6 +55,8 @@ func _ready() -> void:
 	touch.start_pressed.connect(func(info: GameInfo) -> void:
 		if not runner.is_running() and not _starting:  # 켜져 있는 동안은 무시
 			_start_with_fanfare(info))
+	_log_screens()
+	_start_screen_watch()
 	apply_layout.call_deferred()
 	load_games.call_deferred()
 	for a in OS.get_cmdline_user_args():
@@ -106,7 +109,9 @@ func apply_layout() -> void:
 	var count := DisplayServer.get_screen_count()
 	if _orient_override >= 0:
 		display.main_orientation = _orient_override
-	var fixed := display.fixed_for(count)
+	_last_screen_count = count
+	var primary := DisplayServer.get_primary_screen()
+	var fixed := display.fixed_for(count, primary)
 	var root_window := get_window()
 	var portrait := display.main_is_portrait(count)
 	_apply_main_layout(portrait, display.main_rotation(count))
@@ -118,14 +123,14 @@ func apply_layout() -> void:
 		if fixed.control_screen >= 0:
 			_fullscreen(touch_window, fixed.control_screen)
 		else:
-			# 모니터가 2개뿐이면 터치 화면은 2번 모니터 위에 작은 창으로
-			_small(touch_window, DisplayServer.screen_get_position(fixed.main_screen) + Vector2i(40, 40))
+			# 3번 화면에 쓸 모니터가 없으면 2번 모니터 위에 작은 창으로
+			_small(touch_window, DisplayServer.screen_get_usable_rect(fixed.main_screen).position + Vector2i(40, 40))
 	else:
-		# 시험 모드(또는 모니터가 1개): 작은 창 3개를 나란히
-		var origin := DisplayServer.screen_get_position(fixed.main_screen) + Vector2i(10, 60)
-		_small(root_window, origin, TEST_SIZE_PORTRAIT if portrait else TEST_SIZE)
-		_small(mat_window, origin + Vector2i(TEST_SIZE.x + 10, 0))
-		_small(touch_window, origin + Vector2i((TEST_SIZE.x + 10) * 2, 0))
+		# 시험 모드(또는 모니터가 1개): 작은 창 3개를 "주 모니터" 안에 나란히 (모니터보다 넓으면 줄여요)
+		var rects := DisplaySettings.test_window_rects(DisplayServer.screen_get_usable_rect(primary), portrait)
+		_small(root_window, rects[0].position, rects[0].size)
+		_small(mat_window, rects[1].position, rects[1].size)
+		_small(touch_window, rects[2].position, rects[2].size)
 	mat_window.show()
 	touch_window.show()
 
@@ -296,7 +301,7 @@ func toggle_test_mode() -> void:
 
 
 func open_settings() -> void:
-	if get_tree().root.has_node("SettingsMenu"):
+	if has_node("SettingsMenu"):   # 이미 열려 있으면 또 열지 않아요
 		return
 	display.load_saved()
 	var menu := SettingsMenu.new()
@@ -304,8 +309,7 @@ func open_settings() -> void:
 	menu.setup(display, library.games)
 	menu.featured_changed.connect(_reload_featured)
 	menu.saved.connect(apply_layout)
-	add_child(menu)
-	menu.position = DisplayServer.screen_get_position(display.fixed_for(DisplayServer.get_screen_count()).main_screen) + Vector2i(100, 10)
+	add_child(menu)   # 자리와 크기는 SettingsMenu 가 모니터에 맞춰서 정해요
 	menu.show()
 
 
@@ -327,7 +331,9 @@ func ask_quit() -> void:
 		return
 	_quit_dialog = Window.new()
 	_quit_dialog.title = "끌까요?"
-	_quit_dialog.size = Vector2i(800, 360)
+	var quit_rect := DisplaySettings.centered_rect(DisplaySettings.usable_for_dialog(), Vector2i(800, 360))
+	_quit_dialog.size = quit_rect.size
+	_quit_dialog.position = quit_rect.position   # 마우스가 있는 모니터의 가운데
 	_quit_dialog.wrap_controls = false
 	_quit_dialog.close_requested.connect(_quit_dialog.queue_free)
 	var bg := ColorRect.new()
@@ -363,5 +369,37 @@ func ask_quit() -> void:
 	box.add_child(row)
 	_quit_dialog.add_child(box)
 	add_child(_quit_dialog)
-	_quit_dialog.position = DisplayServer.screen_get_position(display.fixed_for(DisplayServer.get_screen_count()).main_screen) + Vector2i(200, 200)
 	_quit_dialog.show()
+
+
+# ================== 모니터 지켜보기 ==================
+
+## 모니터마다 한 줄씩 로그에 적어요. (현장에서 4번 모니터가 안 잡힐 때 원인을 찾으려고)
+func _log_screens() -> void:
+	var primary := DisplayServer.get_primary_screen()
+	LauncherLog.line("모니터 %d개 찾음" % DisplayServer.get_screen_count())
+	for i in range(DisplayServer.get_screen_count()):
+		LauncherLog.line("모니터 %d: 위치 %s, 크기 %s, 배율 %.2f, 주 모니터 %s" % [
+			i + 1, DisplayServer.screen_get_position(i), DisplayServer.screen_get_size(i),
+			DisplayServer.screen_get_scale(i), "예" if i == primary else "아니요"])
+
+
+func _start_screen_watch() -> void:
+	var timer := Timer.new()
+	timer.wait_time = SCREEN_CHECK_SECONDS
+	timer.timeout.connect(_check_screen_count)
+	add_child(timer)
+	timer.start()
+
+
+## 모니터 개수가 바뀌면 창을 다시 놓고, F2 가 열려 있으면 목록도 새로 만들어요.
+func _check_screen_count() -> void:
+	if _last_screen_count == 0 or DisplayServer.get_screen_count() == _last_screen_count:
+		return
+	if runner.is_running() or _starting:
+		return   # 게임이 켜져 있는 동안은 건드리지 않아요. (게임이 끝나면 apply_layout 이 해요)
+	_log_screens()
+	apply_layout()
+	var menu := get_node_or_null("SettingsMenu")
+	if menu != null:
+		menu.refresh_screens()
