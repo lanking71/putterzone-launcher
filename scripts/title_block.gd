@@ -9,12 +9,13 @@ var _kr: Label
 var _en: Label
 
 
-## kr_size: 윗줄 글자 크기. outline: 테두리 두께(0 이면 없음)
+## kr_size: 윗줄 글자 크기. outline: 테두리 두께(0 이면 없음, 6 이하로 써요. 두꺼우면 글자가 뭉개져요)
 func setup(kr_size: int, color: Color, outline_color := Color(0, 0, 0, 0), outline := 0) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outline = mini(outline, 6)
 	_kr = _label(ScreenViews.TITLE, color, outline_color, outline)
-	_kr.add_theme_font_override("font", ScreenViews.bold_font())
-	_en = _label(ScreenViews.TITLE_EN, color, outline_color, maxi(outline / 2, 0))
+	_kr.add_theme_font_override("font", ScreenViews.title_font())
+	_en = _label(ScreenViews.TITLE_EN, color, outline_color, outline / 2)
 	_en.add_theme_font_override("font", ScreenViews.spaced_font(3))
 	resize_to(kr_size)
 

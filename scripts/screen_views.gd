@@ -20,18 +20,31 @@ static func window_title(part: String) -> String:
 	return "%s - %s" % [TITLE, part]
 
 
-## 굵은 글씨 (제목 윗줄)
-static func bold_font() -> FontVariation:
-	var f := FontVariation.new()
-	f.base_font = ThemeDB.fallback_font
-	f.variation_embolden = 0.9
-	return f
+## 글꼴 3개 (assets/fonts/, 라이선스는 같은 폴더의 OFL-*.txt). 가짜 굵게(embolden)는 쓰지 않아요.
+const FONT_TITLE := "res://assets/fonts/BlackHanSans-Regular.ttf"      ## 큰 한글 제목
+const FONT_BOLD := "res://assets/fonts/Pretendard-ExtraBold.otf"       ## 굵은 글씨
+const FONT_BODY := "res://assets/fonts/Pretendard-SemiBold.otf"        ## 보통 글씨 (프로젝트 기본 글꼴과 같아요)
 
 
-## 글자 사이를 띄운 글씨 (제목 아랫줄 영어). spacing = 글자 사이 띄울 픽셀 수
+## 큰 한글 제목용 글꼴 (Black Han Sans)
+static func title_font() -> Font:
+	return load(FONT_TITLE) as Font
+
+
+## 굵은 글씨 (Pretendard ExtraBold)
+static func bold_font() -> Font:
+	return load(FONT_BOLD) as Font
+
+
+## 보통 글씨 (Pretendard SemiBold)
+static func body_font() -> Font:
+	return load(FONT_BODY) as Font
+
+
+## 글자 사이를 띄운 보통 글씨 (제목 아랫줄 영어). spacing = 글자 사이 띄울 픽셀 수
 static func spaced_font(spacing: int) -> FontVariation:
 	var f := FontVariation.new()
-	f.base_font = ThemeDB.fallback_font
+	f.base_font = body_font()
 	f.spacing_glyph = spacing
 	return f
 

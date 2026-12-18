@@ -17,6 +17,8 @@
 - 게임 순서: `settings/launcher.cfg [launcher] game_order` (game.json 의 id 목록). 목록에 없는 게임은 뒤에 가나다순. 설정이 없을 때는 `assets/data/default_game_order.json` (데이터 파일이라 코드에 게임 이름이 없어요). F2 "↕ 게임 순서 바꾸기"로 바꿔요. ⭐추천·🔥인기·🕘최근 탭은 자기 규칙대로예요.
 - game.json 의 `name_en`(영어 이름)은 없어도 돼요. 카드·2번 모니터 소개에 이름 아래 작게 나와요. 인원은 "1-4인" / "2인".
 
+- 글꼴(assets/fonts/, 라이선스 OFL-*.txt 같이): 큰 한글 제목 = Black Han Sans(`ScreenViews.title_font()`), 굵은 글씨 = Pretendard ExtraBold(`bold_font()`), 나머지 = Pretendard SemiBold(`body_font()`, 프로젝트 기본 글꼴). 가짜 굵게(embolden)와 6보다 두꺼운 글자 테두리는 쓰지 않아요 (글자가 뭉개져요).
+
 ## 키
 - F2 화면 설정 / F10 3초 꾹 = 끄기 / F11 시험 모드 ↔ 실전 모드
 

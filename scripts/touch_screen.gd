@@ -34,10 +34,10 @@ func _ready() -> void:
 	add_child(TouchBackdrop.new())
 	add_child(CornerFriends.new())
 	var title := TitleBlock.new()   # 두 줄 제목 (한국어 + 영어, 글자는 ScreenViews 에서)
-	title.position = Vector2(150, 4)
+	title.position = Vector2(150, 14)
 	title.size = Vector2(530, 0)
 	add_child(title)
-	title.setup(50, Color.WHITE, Color(0.02, 0.05, 0.25), 8)
+	title.setup(50, Color.WHITE, Color(0.02, 0.05, 0.25), 6)
 	var tex := ScreenViews.logo(true)
 	if tex:
 		add_child(ScreenViews.picture(tex, Vector2(50, 10), Vector2(90, 90)))

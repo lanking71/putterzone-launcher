@@ -52,11 +52,12 @@ func _ready() -> void:
 	_intro.add_child(_pic)
 	_name = _label("", 110, Color("#FFE9A8"), Vector2(0, 735), _intro)
 	_name.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.3))
-	_name.add_theme_constant_override("outline_size", 16)
+	_name.add_theme_constant_override("outline_size", 6)
+	_name.add_theme_font_override("font", ScreenViews.bold_font())
 	_name_en = _label("", 46, Color(0.8, 0.92, 1.0), Vector2(0, 850), _intro)
 	_name_en.add_theme_font_override("font", ScreenViews.spaced_font(3))
 	_name_en.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.3))
-	_name_en.add_theme_constant_override("outline_size", 8)
+	_name_en.add_theme_constant_override("outline_size", 4)
 	_info = _label("", 56, Color(0.85, 0.94, 1.0), Vector2(0, 915), _intro)
 	_footer = ScreenViews.footer_label(_screen)
 	add_child(_footer)   # 맨 위에 놓아서 소개 그림에 가려지지 않게
@@ -142,7 +143,7 @@ func _build_header() -> void:
 	add_child(_logo_pic)
 	_title = TitleBlock.new()
 	add_child(_title)
-	_title.setup(112, Color.WHITE, Color(0.0, 0.1, 0.3), 14)
+	_title.setup(112, Color.WHITE, Color(0.0, 0.1, 0.3), 6)
 
 
 func _make_swimmers() -> void:
