@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_test_admin_lock()
 	_test_assign_screens()
 	_test_four_monitors()
+	_test_order_and_english()
 	_test_mat_rotation()
 	_test_names_and_logos()
 	_test_fx_and_cards()
@@ -134,6 +135,82 @@ func _test_four_monitors() -> void:
 	check("마우스가 어디에도 없으면 주 모니터", DisplaySettings.screen_at(Vector2i(-50, -50), rects, 1), 1)
 
 
+## 게임 순서(game_order)와 영어 이름, "1-4인" 글자
+func _test_order_and_english() -> void:
+	var mk := func(id: String, game_name: String, name_en := "") -> GameInfo:
+		var g := GameInfo.new()
+		g.id = id
+		g.game_name = game_name
+		g.name_en = name_en
+		g.players = [1, 4]
+		return g
+	var list: Array[GameInfo] = [mk.call("c", "다트"), mk.call("a", "볼링"), mk.call("z", "카드"), mk.call("b", "가위"), mk.call("y", "나비")]
+	var ids := func(l: Array[GameInfo]) -> Array:
+		var out: Array = []
+		for g in l:
+			out.append(g.id)
+		return out
+	GameLibrary.sort_by_order(list, ["a", "b", "c"])
+	check("순서 목록대로", ids.call(list).slice(0, 3), ["a", "b", "c"])
+	check("목록에 없는 게임은 뒤에 가나다순", ids.call(list).slice(3), ["y", "z"])   # 나비 < 카드
+	GameLibrary.sort_by_order(list, [])
+	check("목록이 비면 가나다순", ids.call(list), ["b", "y", "c", "a", "z"])   # 가위 나비 다트 볼링 카드
+	GameLibrary.sort_by_order(list, ["ghost", "z"])
+	check("없는 id 는 건너뜀", ids.call(list)[0], "z")
+	check("처음 순서 파일 읽힘", GameLibrary.default_order().is_empty(), false)
+	# 설정에 저장한 순서가 처음 순서보다 먼저예요
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_order_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
+	SettingsStore.configure(tmp.path_join("settings"), tmp.path_join("user"))
+	check("설정이 없으면 처음 순서", GameLibrary.saved_order(), GameLibrary.default_order())
+	SettingsStore.set_values("launcher", {"game_order": ["q", "p"]})
+	check("저장한 순서", GameLibrary.saved_order(), ["q", "p"])
+	SettingsStore.reset()
+	# 영어 이름
+	var gi := GameInfo.new()
+	gi.load_dict({"id": "x", "name": "엑스", "name_en": "EX", "exe": "x.exe", "category": ["a"], "players": [1, 4]})
+	check("name_en 읽기", gi.name_en, "EX")
+	check("name_en 저장", gi.to_dict()["name_en"], "EX")
+	gi.load_dict({"id": "x", "name": "엑스", "exe": "x.exe", "category": ["a"], "players": [1, 4]})
+	check("name_en 없으면 빈 글자", gi.name_en, "")
+	# 인원 글자
+	check("인원 1-4인", mk.call("p", "피").players_text(), "1-4인")
+	var two: GameInfo = mk.call("t", "티")
+	two.players = [2, 2]
+	check("인원 2인", two.players_text(), "2인")
+	# 카드: 영어 이름이 없어도, 있어도 깨지지 않아요
+	for en in ["", "BOWLING"]:
+		var card := CardView.new()
+		card.setup(mk.call("c1", "볼링", en), false)
+		check("카드 크기 (영어 %s)" % ("있음" if en != "" else "없음"), card.size, CardView.CARD_SIZE)
+		var en_lines := 0
+		for c in card.get_children():
+			if c is Label and c.text == "BOWLING":
+				en_lines += 1
+		check("영어 줄 (%s)" % en, en_lines, 1 if en != "" else 0)
+		card.free()
+	# 제목은 한 곳(ScreenViews)에서만
+	check("제목", ScreenViews.TITLE, "퍼팅 월드 네트워크")
+	check("영어 제목", ScreenViews.TITLE_EN, "Putting World Network")
+	check("아래 글씨", ScreenViews.FOOTER, "Design & Building © 2026 PUTTZONE")
+	check("창 제목", ScreenViews.window_title("1번 매트"), "퍼팅 월드 네트워크 - 1번 매트")
+	# 순서 바꾸기 창: ▲ ▼ 로 한 칸씩
+	var picker := OrderPicker.new()
+	var three: Array[GameInfo] = [mk.call("a", "에이"), mk.call("b", "비"), mk.call("c", "씨")]
+	picker.setup(three)
+	picker.move(2, -1)
+	check("한 칸 위로", picker.order(), ["a", "c", "b"])
+	picker.move(0, -1)
+	check("맨 위에서 더 위로는 안 움직임", picker.order(), ["a", "c", "b"])
+	picker.move(2, 1)
+	check("맨 아래에서 더 아래로는 안 움직임", picker.order(), ["a", "c", "b"])
+	picker.free()
+	# 이름이 코드에 흩어져 있지 않아요: 제목 글자는 screen_views.gd 말고 scripts 에 없어야 해요
+	for f in DirAccess.get_files_at("res://scripts"):
+		if f.ends_with(".gd") and f != "screen_views.gd":
+			var text := FileAccess.get_file_as_string("res://scripts/" + f)
+			check("제목을 직접 쓰지 않음: " + f, text.contains("퍼팅 월드") or text.contains("Putting World"), false)
+
+
 func _test_mat_rotation() -> void:
 	var mat := MatView.new()
 	mat.set_rotated(true)
@@ -148,7 +225,7 @@ func _test_mat_rotation() -> void:
 
 func _test_names_and_logos() -> void:
 	# 이름은 TITLE 한 곳. 창 제목 3개가 모두 TITLE 로 시작해요
-	check("TITLE", ScreenViews.TITLE, "퍼트존 퍼팅 천국")
+	check("TITLE", ScreenViews.TITLE, "퍼팅 월드 네트워크")
 	for part in ["1번 매트", "2번 큰 모니터", "3번 터치"]:
 		check("창 제목 " + part, ScreenViews.window_title(part), ScreenViews.TITLE + " - " + part)
 	# 로고 4개가 모두 불러져요

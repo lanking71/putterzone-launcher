@@ -33,15 +33,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(TouchBackdrop.new())
 	add_child(CornerFriends.new())
-	var title := Label.new()
-	title.text = ScreenViews.TITLE
-	title.position = Vector2(160, 15)
-	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", Color.WHITE)
-	title.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.25))
-	title.add_theme_constant_override("outline_size", 10)
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := TitleBlock.new()   # 두 줄 제목 (한국어 + 영어, 글자는 ScreenViews 에서)
+	title.position = Vector2(150, 4)
+	title.size = Vector2(530, 0)
 	add_child(title)
+	title.setup(50, Color.WHITE, Color(0.02, 0.05, 0.25), 8)
 	var tex := ScreenViews.logo(true)
 	if tex:
 		add_child(ScreenViews.picture(tex, Vector2(50, 10), Vector2(90, 90)))
@@ -66,10 +62,10 @@ func _ready() -> void:
 	grid.card_tapped.connect(_on_card)
 	_start = Button.new()
 	_start.text = "▶  시작"
-	_start.position = Vector2(560, 975)
-	_start.size = Vector2(800, 92)
+	_start.position = Vector2(560, 962)   # 아래 작은 글씨(FOOTER)와 겹치지 않게 조금 낮고 위로
+	_start.size = Vector2(800, 58)
 	_start.pivot_offset = _start.size / 2.0
-	_start.add_theme_font_size_override("font_size", 54)
+	_start.add_theme_font_size_override("font_size", 42)
 	ScreenViews.style_glow_button(_start, Color("#FFB400"), 46, true, Color("#2B1B00"))
 	_start.visible = false
 	_start.pressed.connect(func() -> void:
@@ -92,6 +88,7 @@ func _ready() -> void:
 	_notice.visible = false
 	_notice.z_index = 20
 	add_child(_notice)
+	add_child(ScreenViews.footer_label(Vector2(1920, 1080)))
 	_layout()
 
 

@@ -88,17 +88,26 @@ func setup(game: GameInfo, popular := false, now_unix := -1) -> void:
 		big.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		add_child(big)
 	# 4) 카드 아래 큰 글씨: 이름, 인원(+시간)
-	var name_label := _label(info.game_name, 42, Color.WHITE)
-	name_label.position = Vector2(16, 244)
-	name_label.size = Vector2(CARD_SIZE.x - 32, 56)
+	# 윗줄 한국어 이름(크게), 아랫줄 영어 이름(작게, 없으면 줄 없음), 그 아래 인원 "1-4인"
+	var has_en := info.name_en != ""
+	var name_label := _label(info.game_name, 40 if has_en else 42, Color.WHITE)
+	name_label.position = Vector2(16, 238 if has_en else 244)
+	name_label.size = Vector2(CARD_SIZE.x - 32, 54 if has_en else 56)
 	name_label.clip_text = true
 	add_child(name_label)
-	var players_label := _label("👥 " + info.players_text(), 30, Color(0.92, 0.96, 1))
-	players_label.position = Vector2(16, 298)
+	if has_en:
+		var en_label := _label(info.name_en, 22, Color(0.75, 0.88, 1.0))
+		en_label.add_theme_font_override("font", ScreenViews.spaced_font(2))
+		en_label.position = Vector2(16, 280)
+		en_label.size = Vector2(CARD_SIZE.x - 32, 28)
+		en_label.clip_text = true
+		add_child(en_label)
+	var players_label := _label(info.players_text(), 30, Color(0.92, 0.96, 1))
+	players_label.position = Vector2(16, 304 if has_en else 298)
 	add_child(players_label)
 	if info.minutes > 0:
 		var min_label := _label("⏱ %d분" % info.minutes, 28, Color(1, 0.92, 0.7))
-		min_label.position = Vector2(CARD_SIZE.x - 150, 300)
+		min_label.position = Vector2(CARD_SIZE.x - 150, 306 if has_en else 300)
 		min_label.size = Vector2(134, 40)
 		min_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		add_child(min_label)

@@ -1,4 +1,4 @@
-# CLAUDE.md — 퍼트존 퍼팅 천국 (런처)
+# CLAUDE.md — 퍼팅 월드 네트워크 (런처)
 
 기획서는 `docs/PLAN.md` 예요. 먼저 읽어요.
 
@@ -11,6 +11,11 @@
 - `.env`(ElevenLabs 키)는 git에 올리지 않아요. (`.gitignore`)
 - 커밋 메시지는 한국어로 써요.
 - 설정은 exe 옆 `settings/launcher.cfg` (에디터에서는 `user://`). `SettingsStore` 로만 읽고 써요.
+
+## 제목·순서·영어 이름
+- 런처 이름은 `ScreenViews.TITLE`("퍼팅 월드 네트워크") / `TITLE_EN`("Putting World Network") 한 곳에만 있어요. 맨 아래 글씨는 `ScreenViews.FOOTER`. 다른 곳에 직접 쓰지 않아요 (시험이 지켜 봐요). 회사 이름(퍼트존 로고·"(주)퍼트존")과 exe 이름(퍼트존퍼팅천국.exe)은 그대로예요.
+- 게임 순서: `settings/launcher.cfg [launcher] game_order` (game.json 의 id 목록). 목록에 없는 게임은 뒤에 가나다순. 설정이 없을 때는 `assets/data/default_game_order.json` (데이터 파일이라 코드에 게임 이름이 없어요). F2 "↕ 게임 순서 바꾸기"로 바꿔요. ⭐추천·🔥인기·🕘최근 탭은 자기 규칙대로예요.
+- game.json 의 `name_en`(영어 이름)은 없어도 돼요. 카드·2번 모니터 소개에 이름 아래 작게 나와요. 인원은 "1-4인" / "2인".
 
 ## 키
 - F2 화면 설정 / F10 3초 꾹 = 끄기 / F11 시험 모드 ↔ 실전 모드

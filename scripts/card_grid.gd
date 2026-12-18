@@ -34,7 +34,7 @@ func _ready() -> void:
 	_prev.pressed.connect(func() -> void: set_page(page - 1))
 	_next.pressed.connect(func() -> void: set_page(page + 1))
 	_dots = Label.new()
-	_dots.position = Vector2(0, 718)
+	_dots.position = Vector2(0, 714)
 	_dots.size = Vector2(1920, 50)
 	_dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dots.add_theme_font_size_override("font_size", 34)

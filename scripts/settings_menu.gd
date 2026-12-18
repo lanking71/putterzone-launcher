@@ -4,6 +4,7 @@ extends Window
 
 signal saved
 signal featured_changed
+signal order_changed
 
 var _display: DisplaySettings
 var _games: Array[GameInfo] = []
@@ -104,6 +105,7 @@ func _build() -> void:
 	box.add_child(_music_check)
 	var featured_btn := _button("⭐ 추천 게임 고르기", _open_featured)
 	box.add_child(featured_btn)
+	box.add_child(_button("↕ 게임 순서 바꾸기", _open_order))
 	_summary = _text("", 22)
 	outer.add_child(_summary)
 	var row := HBoxContainer.new()   # 스크롤 밖, 창 맨 아래
@@ -209,6 +211,14 @@ func _open_featured() -> void:
 	picker.saved.connect(func(_ids: Array) -> void: featured_changed.emit())
 	add_child(picker)
 	picker.position = position + Vector2i(60, 60)
+	picker.show()
+
+
+func _open_order() -> void:
+	var picker := OrderPicker.new()
+	picker.setup(_games)
+	picker.saved.connect(func(_ids: Array) -> void: order_changed.emit())
+	add_child(picker)
 	picker.show()
 
 

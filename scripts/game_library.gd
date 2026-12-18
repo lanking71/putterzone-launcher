@@ -7,7 +7,7 @@ extends RefCounted
 
 const INDEX_NAME := "game_index.json"
 
-var games: Array[GameInfo] = []     ## 화면에 보일 게임 (이름 순)
+var games: Array[GameInfo] = []     ## 화면에 보일 게임 (scan 직후엔 이름 순. 순서는 sort_by_order 로)
 var problems: Array[String] = []    ## 못 쓰는 게임과 이유
 var reread := 0                     ## 이번에 실제로 game.json 을 다시 읽은 개수
 
@@ -96,6 +96,34 @@ func scan(roots: Array[String], index_path: String = "") -> void:
 	games.sort_custom(func(a: GameInfo, b: GameInfo) -> bool: return a.game_name < b.game_name)
 	if index_path != "":
 		_save_index(index_path, fresh)
+
+
+## 처음 순서(설정이 없을 때). assets/data/default_game_order.json 에서 읽어요.
+## (게임 이름을 코드에 적지 않으려고 데이터 파일로 뒀어요)
+static func default_order() -> Array:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/default_game_order.json"))
+	if data is Dictionary and data.get("order") is Array:
+		return data["order"]
+	return []
+
+
+## 지금 쓰는 순서: settings/launcher.cfg [launcher] game_order (없으면 처음 순서)
+static func saved_order() -> Array:
+	return SettingsStore.get_value("launcher", "game_order", default_order())
+
+
+## 순서 목록(id)대로 놓아요. 목록에 없는 게임은 그 뒤에 가나다순.
+static func sort_by_order(list: Array[GameInfo], order: Array) -> void:
+	list.sort_custom(func(a: GameInfo, b: GameInfo) -> bool:
+		var ra := order.find(a.id)
+		var rb := order.find(b.id)
+		if ra < 0:
+			ra = 1 << 30
+		if rb < 0:
+			rb = 1 << 30
+		if ra != rb:
+			return ra < rb
+		return a.game_name < b.game_name)
 
 
 func _load_index(path: String) -> Dictionary:

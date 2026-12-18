@@ -56,6 +56,11 @@ class Test(unittest.TestCase):
         self.assertTrue(self.run_check(players=[0, 2])[0])
         self.assertTrue(self.run_check(players=["1", "4"])[0])
 
+    def test_name_en(self):
+        self.assertEqual(self.run_check(name_en="BOWLING"), ([], []))   # 영어 이름은 있어도 되고
+        self.assertEqual(self.run_check(name_en=None), ([], []))        # 없어도 돼요
+        self.assertTrue(self.run_check(name_en=5)[0])                    # 글자가 아니면 오류
+
     def test_exe(self):
         self.assertTrue(self.run_check(exe="../x.exe")[0])
         self.assertTrue(self.run_check(exe="none.exe")[0])

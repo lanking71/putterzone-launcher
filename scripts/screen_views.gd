@@ -2,7 +2,11 @@ class_name ScreenViews
 extends RefCounted
 ## 화면 3개가 같이 쓰는 것: 제목 글자, 로고 그림.
 
-const TITLE := "퍼트존 퍼팅 천국"
+## 런처 이름은 여기 한 곳에만 둬요. (창 제목, 2번 큰 모니터, 3번 터치, 1번 매트가 모두 이 값을 써요)
+const TITLE := "퍼팅 월드 네트워크"
+const TITLE_EN := "Putting World Network"
+## 2번 큰 모니터·3번 터치 맨 아래 가운데 작은 글씨
+const FOOTER := "Design & Building © 2026 PUTTZONE"
 ## 로고 4개 (assets/logo/). 흰색은 검은 바탕(매트), 컬러는 밝은 바탕(모니터·터치)용
 const LOGO_ROUND_WHITE := "res://assets/logo/putzone_logo_round_white.png"
 const LOGO_ROUND_COLOR := "res://assets/logo/putzone_logo_round_color.png"
@@ -11,9 +15,39 @@ const WORDMARK_COLOR := "res://assets/logo/putzone_wordmark_color.png"
 const FRIENDS := ["penguin", "seal", "turtle", "octopus", "dolphin", "crab", "seahorse", "whale"]
 
 
-## 창 제목: "퍼트존 퍼팅 천국 - 1번 매트"
+## 창 제목: "퍼팅 월드 네트워크 - 1번 매트"
 static func window_title(part: String) -> String:
 	return "%s - %s" % [TITLE, part]
+
+
+## 굵은 글씨 (제목 윗줄)
+static func bold_font() -> FontVariation:
+	var f := FontVariation.new()
+	f.base_font = ThemeDB.fallback_font
+	f.variation_embolden = 0.9
+	return f
+
+
+## 글자 사이를 띄운 글씨 (제목 아랫줄 영어). spacing = 글자 사이 띄울 픽셀 수
+static func spaced_font(spacing: int) -> FontVariation:
+	var f := FontVariation.new()
+	f.base_font = ThemeDB.fallback_font
+	f.spacing_glyph = spacing
+	return f
+
+
+## 맨 아래 가운데 작은 글씨 (화면 아래에서 24px 띄움). screen = 화면 크기
+static func footer_label(screen: Vector2, color := Color(1, 1, 1, 0.6)) -> Label:
+	const FONT := 24
+	var l := Label.new()
+	l.text = FOOTER
+	l.add_theme_font_size_override("font_size", FONT)
+	l.add_theme_color_override("font_color", color)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size = Vector2(screen.x, FONT * 1.4)
+	l.position = Vector2(0, screen.y - 24.0 - l.size.y)
+	return l
 
 
 ## 동그란 로고 (없으면 null)

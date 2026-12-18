@@ -237,6 +237,7 @@ func load_games() -> void:
 	CardView.category_colors = CategoryStore.colors(touch.categories)
 	touch.stats = stats
 	_reload_featured(false)
+	GameLibrary.sort_by_order(library.games, GameLibrary.saved_order())
 	touch.set_games(library.games)
 	print("[런처] 게임 %d개 (못 쓰는 게임 %d개, 새로 읽은 것 %d개)" % [library.games.size(), library.problems.size(), library.reread])
 
@@ -247,6 +248,12 @@ func _reload_featured(redraw := true) -> void:
 	touch.featured = SettingsStore.get_value("launcher", "featured", [])
 	if redraw:
 		touch.refresh()
+
+
+## F2 에서 게임 순서를 바꿨을 때: 다시 놓고 카드를 새로 그려요.
+func _reload_order() -> void:
+	GameLibrary.sort_by_order(library.games, GameLibrary.saved_order())
+	touch.refresh()
 
 
 func _on_game_started(_info: GameInfo) -> void:
@@ -308,6 +315,7 @@ func open_settings() -> void:
 	menu.name = "SettingsMenu"
 	menu.setup(display, library.games)
 	menu.featured_changed.connect(_reload_featured)
+	menu.order_changed.connect(_reload_order)
 	menu.saved.connect(apply_layout)
 	add_child(menu)   # 자리와 크기는 SettingsMenu 가 모니터에 맞춰서 정해요
 	menu.show()

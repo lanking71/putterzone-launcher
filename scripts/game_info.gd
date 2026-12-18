@@ -5,6 +5,7 @@ extends RefCounted
 var folder := ""
 var id := ""
 var game_name := ""
+var name_en := ""   ## 영어 이름 (없어도 돼요. 없으면 카드에 영어 줄이 안 보여요)
 var exe := ""
 var category: Array = []
 var players: Array = [1, 1]
@@ -39,6 +40,7 @@ static func from_file(json_path: String) -> GameInfo:
 func load_dict(data: Dictionary) -> void:
 	id = str(data.get("id", ""))
 	game_name = str(data.get("name", ""))
+	name_en = str(data.get("name_en", ""))
 	exe = str(data.get("exe", ""))
 	category = data.get("category", []) if data.get("category") is Array else []
 	var p = data.get("players")
@@ -80,7 +82,7 @@ func _check() -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"id": id, "name": game_name, "exe": exe, "category": category, "players": players,
+	return {"id": id, "name": game_name, "name_en": name_en, "exe": exe, "category": category, "players": players,
 		"minutes": minutes, "tags": tags, "difficulty": difficulty, "age": age, "cover": cover,
 		"preview": preview, "version": version, "added": added, "show": show}
 
@@ -115,11 +117,11 @@ func _file(file_name: String) -> String:
 	return path if FileAccess.file_exists(path) else ""
 
 
-## 사람 글자: "1~4명"
+## 사람 글자: "1-4인" (최소와 최대가 같으면 "2인")
 func players_text() -> String:
 	if players.size() != 2:
 		return ""
-	return "%d명" % players[0] if players[0] == players[1] else "%d~%d명" % [players[0], players[1]]
+	return "%d인" % players[0] if players[0] == players[1] else "%d-%d인" % [players[0], players[1]]
 
 
 ## 추가한 지 30일 안이면 NEW

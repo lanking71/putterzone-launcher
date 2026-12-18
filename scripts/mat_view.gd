@@ -48,13 +48,11 @@ func _ready() -> void:
 	var tex := ScreenViews.logo(false)
 	if tex == null:
 		# 로고 파일이 없을 때만 글자
-		var l := Label.new()
-		l.text = ScreenViews.TITLE
-		l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 200)
-		add_child(l)
+		var title := TitleBlock.new()   # 같은 두 줄, 흰색
+		add_child(title)
+		title.setup(170, Color.WHITE)
+		title.resize_to(170, 1920.0)
+		title.position = (Vector2(1920, 1080) - title.size) / 2.0
 		return
 	var pic := ScreenViews.picture(tex, Vector2.ZERO, Vector2(LOGO_HEIGHT * tex.get_width() / tex.get_height(), LOGO_HEIGHT))
 	pic.position = (Vector2(1920, 1080) - pic.size) / 2.0

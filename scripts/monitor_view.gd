@@ -6,6 +6,7 @@ extends Control
 var _hint: Label
 var _pic: TextureRect
 var _name: Label
+var _name_en: Label
 var _info: Label
 var _intro: Control
 var _rays: LightRays
@@ -13,7 +14,7 @@ var _tween: Tween
 var _backdrop: MonitorBackdrop
 var _plate: Panel
 var _logo_pic: TextureRect
-var _title: Label
+var _title: TitleBlock
 var _word_plate: Control
 var _swimmers: Array[Dictionary] = []
 var _swim_layer: Control
@@ -21,7 +22,9 @@ var _t := 0.0
 var _portrait := false
 var _screen := Vector2(1920, 1080)
 var _center := Vector2(960, 580)   ## 게임 소개 한가운데 (반짝이 가루가 터지는 곳)
-var _name_y := 835.0
+var _name_y := 735.0
+var _en_y := 850.0
+var _footer: Label
 
 
 func _ready() -> void:
@@ -47,10 +50,16 @@ func _ready() -> void:
 	_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_intro.add_child(_pic)
-	_name = _label("", 110, Color("#FFE9A8"), Vector2(0, 835), _intro)
+	_name = _label("", 110, Color("#FFE9A8"), Vector2(0, 735), _intro)
 	_name.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.3))
 	_name.add_theme_constant_override("outline_size", 16)
-	_info = _label("", 56, Color(0.85, 0.94, 1.0), Vector2(0, 975), _intro)
+	_name_en = _label("", 46, Color(0.8, 0.92, 1.0), Vector2(0, 850), _intro)
+	_name_en.add_theme_font_override("font", ScreenViews.spaced_font(3))
+	_name_en.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.3))
+	_name_en.add_theme_constant_override("outline_size", 8)
+	_info = _label("", 56, Color(0.85, 0.94, 1.0), Vector2(0, 915), _intro)
+	_footer = ScreenViews.footer_label(_screen)
+	add_child(_footer)   # 맨 위에 놓아서 소개 그림에 가려지지 않게
 	set_layout(_portrait)
 
 
@@ -66,10 +75,8 @@ func set_layout(portrait: bool) -> void:
 	if portrait:
 		_plate.position = Vector2(425, 50)
 		_logo_pic.position = Vector2(437, 62)
-		_title.position = Vector2(0, 300)
-		_title.size = Vector2(1080, 150)
-		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_title.add_theme_font_size_override("font_size", 112)
+		_title.resize_to(96, 1080.0)
+		_title.position = Vector2(0, 285)
 		_word_plate.position = Vector2(310, 480)
 		_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # 줄 바꿈을 먼저 켜야 폭이 1000 으로 줄어요
 		_hint.add_theme_font_size_override("font_size", 62)
@@ -80,16 +87,16 @@ func set_layout(portrait: bool) -> void:
 		_pic.position = Vector2(90, 720)
 		_pic.size = Vector2(900, 580)
 		_name_y = 1330.0
+		_en_y = 1450.0
 		_name.add_theme_font_size_override("font_size", 100)
-		_info.position.y = 1480.0
+		_name_en.add_theme_font_size_override("font_size", 46)
+		_info.position.y = 1535.0
 		_info.add_theme_font_size_override("font_size", 52)
 	else:
 		_plate.position = Vector2(380, 40)
 		_logo_pic.position = Vector2(392, 52)
-		_title.position = Vector2(650, 85)
-		_title.size = Vector2(1000, 182)
-		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_title.add_theme_font_size_override("font_size", 130)
+		_title.resize_to(112, 1100.0)
+		_title.position = Vector2(650, 62)
 		_word_plate.position = Vector2(730, 325)
 		_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_hint.add_theme_font_size_override("font_size", 84)
@@ -97,16 +104,22 @@ func set_layout(portrait: bool) -> void:
 		_hint.position = Vector2(0, 470)
 		_hint.size = Vector2(1920, 118)
 		_center = Vector2(960, 580)
-		_pic.position = Vector2(260, 330)
-		_pic.size = Vector2(1400, 500)
-		_name_y = 835.0
-		_name.add_theme_font_size_override("font_size", 110)
-		_info.position.y = 975.0
-		_info.add_theme_font_size_override("font_size", 56)
+		_pic.position = Vector2(260, 320)
+		_pic.size = Vector2(1400, 410)
+		_name_y = 735.0
+		_en_y = 855.0
+		_name.add_theme_font_size_override("font_size", 100)
+		_name_en.add_theme_font_size_override("font_size", 44)
+		_info.position.y = 915.0
+		_info.add_theme_font_size_override("font_size", 52)
 	_pic.pivot_offset = _pic.size / 2.0
 	_name.position = Vector2(0, _name_y)
-	_name.size = Vector2(_screen.x, 160)
+	_name.size = Vector2(_screen.x, 150)
+	_name_en.position = Vector2(0, _en_y)
+	_name_en.size = Vector2(_screen.x, 70)
 	_info.size = Vector2(_screen.x, 90)
+	_footer.size.x = _screen.x
+	_footer.position = Vector2(0, _screen.y - 24.0 - _footer.size.y)
 	_rays.center = _center
 	_make_swimmers()   # 헤엄치는 자리(높이·폭)가 달라서 다시 놓아요
 	_swim_layer.visible = portrait or not _intro.visible
@@ -127,11 +140,9 @@ func _build_header() -> void:
 	var tex := ScreenViews.logo(true)
 	_logo_pic = ScreenViews.picture(tex, Vector2(392, 52), Vector2(206, 206))
 	add_child(_logo_pic)
-	_title = _label(ScreenViews.TITLE, 130, Color.WHITE, Vector2(650, 85), self)
-	_title.size.x = 1000
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_title.add_theme_color_override("font_outline_color", Color(0.0, 0.1, 0.3))
-	_title.add_theme_constant_override("outline_size", 14)
+	_title = TitleBlock.new()
+	add_child(_title)
+	_title.setup(112, Color.WHITE, Color(0.0, 0.1, 0.3), 14)
 
 
 func _make_swimmers() -> void:
@@ -184,7 +195,9 @@ func show_game(info: GameInfo) -> void:
 	_intro.visible = true
 	_pic.texture = GameInfo.load_texture(info.preview_path())
 	_name.text = info.game_name
-	var parts: Array[String] = ["👥 " + info.players_text()]
+	_name_en.text = info.name_en
+	_name_en.visible = info.name_en != ""   # 영어 이름이 없으면 그 줄은 안 보여요
+	var parts: Array[String] = [info.players_text()]
 	if info.minutes > 0:
 		parts.append("⏱ %d분" % info.minutes)
 	_info.text = "   ".join(parts)
@@ -195,18 +208,23 @@ func show_game(info: GameInfo) -> void:
 		_pic.modulate.a = 1.0
 		_name.modulate.a = 1.0
 		_info.modulate.a = 1.0
+		_name_en.modulate.a = 1.0
 		return
 	# 화려한 등장: 그림이 통! 하고 커지며 나타나고, 이름이 아래에서 올라오고, 반짝이 가루가 팡!
 	_pic.scale = Vector2.ONE * 0.55
 	_pic.modulate.a = 0.0
 	_name.modulate.a = 0.0
 	_info.modulate.a = 0.0
+	_name_en.modulate.a = 0.0
 	_name.position.y = _name_y + 70.0
+	_name_en.position.y = _en_y + 70.0
 	_tween = create_tween().set_parallel(true)
 	_tween.tween_property(_pic, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(_pic, "modulate:a", 1.0, 0.3)
 	_tween.tween_property(_name, "modulate:a", 1.0, 0.35).set_delay(0.2)
 	_tween.tween_property(_name, "position:y", _name_y, 0.5).set_delay(0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_name_en, "modulate:a", 1.0, 0.35).set_delay(0.3)
+	_tween.tween_property(_name_en, "position:y", _en_y, 0.5).set_delay(0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(_info, "modulate:a", 1.0, 0.4).set_delay(0.45)
 	var amount := 90 if Fx.fancy() else 45
 	ScreenViews.sparkle(_intro, _center, amount, Color("#FFE9A8"), 700.0, 1.2)

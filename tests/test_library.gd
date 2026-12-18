@@ -52,7 +52,7 @@ func _initialize() -> void:
 	check("못 쓰는 게임 수 (exe없음, 이름없음, 인원, 깨짐, id중복)", lib.problems.size(), 5)
 	check("숨김은 문제로 안 적음", str(lib.problems).contains("hidden"), false)
 	check("처음엔 8개 모두 읽음", lib.reread, 8)
-	check("인원 글자", lib.games[1].players_text(), "2명")
+	check("인원 글자 (최소=최대)", lib.games[1].players_text(), "2인")
 	# 두 번째: 안 바뀌었으니 다시 안 읽어요
 	lib.scan(roots, index)
 	check("다시 안 읽음", lib.reread, 0)

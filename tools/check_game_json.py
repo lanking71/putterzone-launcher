@@ -65,6 +65,10 @@ def check(folder: str) -> tuple:
         elif players[0] < 1 or players[1] < players[0]:
             errors.append("players 숫자가 이상해요 (1 이상, 최소 ≤ 최대)")
 
+    # name_en(영어 이름)은 없어도 돼요. 있으면 글자여야 해요.
+    if "name_en" in data and not isinstance(data["name_en"], str):
+        errors.append("name_en 은 글자예요 (예: \"BOWLING\")")
+
     # 경고: 없어도 런처에서 보이지만 있어야 좋은 것
     if not re.fullmatch(r"\d+\.\d+\.\d+", str(data.get("version", ""))):
         warnings.append("version 이 없거나 모양이 틀려요 (예: 1.0.0)")
