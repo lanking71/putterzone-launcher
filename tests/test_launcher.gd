@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_test_fx_and_cards()
 	_test_old_rotate_key_ignored()
 	_test_shared_screens()
+	_test_mat_calib_shared()
 	print("통과 %d / 실패 %d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -340,3 +341,31 @@ func _test_shared_screens() -> void:
 	f.close()
 	check("깨진 파일 = 빈 값", SharedScreens.load_values(), {})
 	SharedScreens.override_path = ""
+
+
+## 런처에서 C 로 맞춘 매트 모서리가 공용 파일 [mat] 칸에 써지고, 게임이 그 값을 읽는지
+func _test_mat_calib_shared() -> void:
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_mat_calib_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
+	DirAccess.make_dir_recursive_absolute(tmp)
+	SettingsStore.configure(tmp.path_join("settings"), tmp.path_join("user"))
+	SharedMat.override_dir = tmp.path_join("shared")
+	# 게임이 먼저 [screens] 를 써 둔 파일
+	SharedMat.save_section(SharedMat.SCREENS_SECTION, {"mat_screen": 2}, "seotda")
+	var corners := PackedVector2Array([Vector2(100, 80), Vector2(1800, 90), Vector2(1810, 1000), Vector2(110, 990)])
+	var m := MatMapping.new(LauncherMatCalib.PICTURE)
+	m.load_saved()
+	m.rotate_180 = true
+	m.set_corners(corners)
+	m.save()
+	check("공용에 저장됨", m.shared_saved, true)
+	var shared := SharedMat.load_values()
+	check("공용 모서리", shared.get("corners", PackedVector2Array()), corners)
+	check("공용 돌림 짝", shared.get("mat_rotate_180", false), true)
+	check("화면 설정 칸 그대로", SharedMat.load_section(SharedMat.SCREENS_SECTION).get("mat_screen", -1), 2)
+	# 게임(그림 크기가 2배)이 읽으면 비율대로 바뀌어요
+	var game := MatMapping.new(Vector2(3840, 2160))
+	game.load_saved()
+	check("게임이 공용 값 읽음", game.shared_applied, true)
+	check("게임 모서리 비율", game.corners[1], Vector2(3600, 180))
+	check("게임 돌림", game.rotate_180, true)
+	SharedMat.override_dir = ""

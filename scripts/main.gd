@@ -16,6 +16,7 @@ var runner := GameRunner.new()
 var monitor: MonitorView
 var touch: TouchScreen
 var mat_view: MatView
+var mat_calib := LauncherMatCalib.new()   ## C 키: 매트 맞추기 (모든 게임 공용)
 var _quit_dialog: Window
 var _hold_label: Label
 var _orient_override := -1   ## 개발용 캡처: --orient=portrait / landscape (저장 안 함)
@@ -41,6 +42,10 @@ func _ready() -> void:
 	mat_view = MatView.new()
 	mat_window = _make_window(ScreenViews.window_title("1번 매트"), mat_view)
 	touch_window = _make_window(ScreenViews.window_title("3번 터치"), touch)
+	LauncherMatCalib.setup_shared_path()
+	add_child(mat_calib)
+	mat_calib.setup(mat_window, mat_view)
+	mat_calib.finished.connect(_on_mat_calib_finished)
 	root_window.window_input.connect(_on_window_input)
 	stats.load_from(PlayStats.default_path())
 	runner.stats = stats
@@ -290,7 +295,12 @@ func _on_window_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
+	if mat_calib.handle_key(key):
+		return
 	match key.keycode:
+		KEY_C:
+			if key.pressed and not key.echo:
+				toggle_mat_calib()
 		KEY_F10:
 			if key.pressed:
 				admin.press(Time.get_ticks_msec())
@@ -302,6 +312,22 @@ func _on_window_input(event: InputEvent) -> void:
 		KEY_F2:
 			if key.pressed and not key.echo:
 				open_settings()
+
+
+## C 키 / F2 버튼: 매트 맞추기 시작 ↔ 저장하고 끝내기. 게임이 켜져 있는 동안은 안 해요.
+func toggle_mat_calib() -> void:
+	if runner.is_running():
+		return
+	display.load_saved()
+	mat_calib.toggle(display.mat_rotate_180)
+	if mat_calib.active:
+		touch.show_notice("매트 맞추기: 1번 매트의 빨간 점 4개를 매트 모서리에 끌어 맞추고 C (또는 매트의 [저장하고 끝내기])", 8.0)
+
+
+func _on_mat_calib_finished(saved_to_shared: bool) -> void:
+	var text := "매트 맞춤 저장! 모든 게임에 같이 적용돼요" if saved_to_shared else "매트 맞춤 저장 (런처 묶음 밖이라 게임에는 안 가요)"
+	touch.show_notice(text, 5.0)
+	LauncherLog.line("[MAT] 런처에서 C 저장 · " + LauncherMatCalib.describe().replace("\n", " · "))
 
 
 func toggle_test_mode() -> void:
@@ -321,6 +347,7 @@ func open_settings() -> void:
 	menu.featured_changed.connect(_reload_featured)
 	menu.order_changed.connect(_reload_order)
 	menu.saved.connect(apply_layout)
+	menu.mat_calib_pressed.connect(toggle_mat_calib)
 	add_child(menu)   # 자리와 크기는 SettingsMenu 가 모니터에 맞춰서 정해요
 	menu.show()
 

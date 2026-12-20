@@ -5,6 +5,8 @@ extends Window
 signal saved
 signal featured_changed
 signal order_changed
+## "🎯 매트 맞추기" 버튼 (C 키와 같아요)
+signal mat_calib_pressed
 
 var _display: DisplaySettings
 var _games: Array[GameInfo] = []
@@ -62,6 +64,10 @@ func _build() -> void:
 	scroll.add_child(box)
 	box.add_child(_text("화면 설정  (어느 모니터에 어느 화면을 띄울까요?)", 30))
 	box.add_child(_button("🔢 모니터 번호 보기 (5초)", func() -> void: ScreenIdentify.show_on(self)))
+	box.add_child(_button("🎯 매트 맞추기 (C) — 모든 게임 같이 적용", func() -> void:
+		mat_calib_pressed.emit()
+		hide_and_free()))
+	box.add_child(_text(LauncherMatCalib.describe(), 22))
 	_count_label = _text("", 40)
 	box.add_child(_count_label)
 	_hint_label = _text("Windows 디스플레이 설정에서 '이 디스플레이 확장' 인지 보세요. '복제' 면 한 개로 셉니다.", 24)
