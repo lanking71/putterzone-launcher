@@ -20,11 +20,18 @@
 - 글꼴(assets/fonts/, 라이선스 OFL-*.txt 같이): 큰 한글 제목 = Black Han Sans(`ScreenViews.title_font()`), 굵은 글씨 = Pretendard ExtraBold(`bold_font()`), 나머지 = Pretendard SemiBold(`body_font()`, 프로젝트 기본 글꼴). 가짜 굵게(embolden)와 6보다 두꺼운 글자 테두리는 쓰지 않아요 (글자가 뭉개져요).
 
 ## 키
-- F2 화면 설정 / F10 3초 꾹 = 끄기 / F11 시험 모드 ↔ 실전 모드
+- F2 화면 설정 / F10 3초 꾹 = 끄기 / F11 시험 모드 ↔ 실전 모드 / C 매트 맞추기 (A 자동 정렬, Z 되돌리기, 다시 C = 저장)
+
+## 매트 맞추기(C)는 모든 게임 공용
+- 런처에서 C (또는 F2 "🎯 매트 맞추기") → 1번 매트에 빨간 점 4개 + 출발 원 → 끌어 맞추고 C / [저장하고 끝내기]. 묶음 폴더 `settings\mat_shared.cfg` 의 `[mat]` 칸에 써져서 모든 게임이 그 값을 써요. 게임에서 C 해도 같은 칸이에요.
+- 게임 부품 `mat_mapping.gd`·`mat_calibration.gd`·`shared_mat.gd` 를 템플릿(`golf-game-template/scripts/core`)에서 **그대로** 가져왔어요. 고칠 때는 템플릿 먼저. 런처 쪽 붙이기는 `launcher_mat_calib.gd` (공용 파일 자리 = 런처 exe 옆 `settings\`, `SharedMat.override_dir`).
+- 런처는 볼트래커가 없어서 모서리 맞추기만 해요. 매트 180도는 공용 파일의 돌림 값으로 그려요 (모서리와 짝). 공용 값이 없으면 런처 F2 값.
 
 ## 모니터 (현장은 4개)
 - "0번 모니터 = 주 모니터" 라고 믿지 않아요. 항상 `DisplayServer.get_primary_screen()` 을 써요. 시험 모드 작은 창 3개는 주 모니터 안에, F2·끄기 창은 마우스가 있는 모니터 가운데에 (작업 영역 90% 안).
 - 모니터가 4개면 주 모니터(직원용)는 비우고 매트·2번·3번이 나머지 3개를 나눠 써요. F2 "🔢 모니터 번호 보기" 로 번호를 확인해요. 2초마다 모니터 개수를 보고, 시작할 때 로그에 모니터마다 한 줄 적어요.
+- **화면 설정은 게임들과 같이 써요**: 묶음 폴더 `settings\mat_shared.cfg` 의 `[screens]` 칸 (`scripts/shared_screens.gd`, 키는 게임의 `DisplaySettings.SHARED_KEYS` 와 같아요). 런처가 켤 때 읽고, F2 저장 때 써요. `[mat]`(C 매트 맞춤)은 절대 안 건드려요. F2 "화면 설정 모든 게임 같이 쓰기"(`[display] use_shared_screens`, 기본 켬)로 끄고 켜요. 시험 모드·연출·매트 180도는 런처 것만. 로그에 `[화면] 공용=…` 한 줄.
+- 창을 모니터에 놓을 때는 게임과 똑같이 `current_screen` + 전체화면 (`main.gd _fullscreen`). 자리·크기를 직접 넣지 않아요 (배율이 섞인 여러 모니터에서 옆 모니터로 밀려요). 어느 모니터에 떴는지 로그에 남겨요.
 
 ## 현장 묶음
 - 런처는 exe 로 켜면 **exe 옆 `games\` 폴더만** 읽어요. (`dev_games.cfg` 는 에디터에서만. 에디터에서 그것도 없으면 프로젝트 폴더의 `games\`)

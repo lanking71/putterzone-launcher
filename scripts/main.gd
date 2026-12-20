@@ -16,6 +16,7 @@ var runner := GameRunner.new()
 var monitor: MonitorView
 var touch: TouchScreen
 var mat_view: MatView
+var mat_calib := LauncherMatCalib.new()   ## C 키: 매트 맞추기 (모든 게임 공용)
 var _quit_dialog: Window
 var _hold_label: Label
 var _orient_override := -1   ## 개발용 캡처: --orient=portrait / landscape (저장 안 함)
@@ -41,6 +42,10 @@ func _ready() -> void:
 	mat_view = MatView.new()
 	mat_window = _make_window(ScreenViews.window_title("1번 매트"), mat_view)
 	touch_window = _make_window(ScreenViews.window_title("3번 터치"), touch)
+	LauncherMatCalib.setup_shared_path()
+	add_child(mat_calib)
+	mat_calib.setup(mat_window, mat_view)
+	mat_calib.finished.connect(_on_mat_calib_finished)
 	root_window.window_input.connect(_on_window_input)
 	stats.load_from(PlayStats.default_path())
 	runner.stats = stats
@@ -153,12 +158,16 @@ func _apply_main_layout(portrait: bool, rotation: int) -> void:
 	monitor.set_layout(portrait)
 
 
+## 창 하나를 그 모니터에 꽉 채워요. 게임들과 똑같은 방법이에요:
+## 잠깐 창으로 바꿨다가 current_screen 으로 모니터를 고르고 전체화면.
+## (예전엔 자리·크기를 직접 넣었는데, 모니터가 3~4개이고 배율이 섞인 현장에서
+##  Windows 가 큰 창을 옆 모니터로 밀어 버려서 엉뚱한 모니터에 뜰 수 있었어요)
 func _fullscreen(w: Window, screen: int) -> void:
 	w.mode = Window.MODE_WINDOWED
-	w.borderless = true
-	w.position = DisplayServer.screen_get_position(screen)
-	w.size = DisplayServer.screen_get_size(screen)
+	w.borderless = false
+	w.current_screen = screen
 	w.mode = Window.MODE_FULLSCREEN
+	LauncherLog.line("%s → %d번 모니터 (요청 %d번)" % [w.title if w.title != "" else "2번 화면", w.current_screen + 1, screen + 1])
 
 
 func _small(w: Window, pos: Vector2i, window_size := TEST_SIZE) -> void:
@@ -286,7 +295,12 @@ func _on_window_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
+	if mat_calib.handle_key(key):
+		return
 	match key.keycode:
+		KEY_C:
+			if key.pressed and not key.echo:
+				toggle_mat_calib()
 		KEY_F10:
 			if key.pressed:
 				admin.press(Time.get_ticks_msec())
@@ -298,6 +312,22 @@ func _on_window_input(event: InputEvent) -> void:
 		KEY_F2:
 			if key.pressed and not key.echo:
 				open_settings()
+
+
+## C 키 / F2 버튼: 매트 맞추기 시작 ↔ 저장하고 끝내기. 게임이 켜져 있는 동안은 안 해요.
+func toggle_mat_calib() -> void:
+	if runner.is_running():
+		return
+	display.load_saved()
+	mat_calib.toggle(display.mat_rotate_180)
+	if mat_calib.active:
+		touch.show_notice("매트 맞추기: 1번 매트의 빨간 점 4개를 매트 모서리에 끌어 맞추고 C (또는 매트의 [저장하고 끝내기])", 8.0)
+
+
+func _on_mat_calib_finished(saved_to_shared: bool) -> void:
+	var text := "매트 맞춤 저장! 모든 게임에 같이 적용돼요" if saved_to_shared else "매트 맞춤 저장 (런처 묶음 밖이라 게임에는 안 가요)"
+	touch.show_notice(text, 5.0)
+	LauncherLog.line("[MAT] 런처에서 C 저장 · " + LauncherMatCalib.describe().replace("\n", " · "))
 
 
 func toggle_test_mode() -> void:
@@ -317,6 +347,7 @@ func open_settings() -> void:
 	menu.featured_changed.connect(_reload_featured)
 	menu.order_changed.connect(_reload_order)
 	menu.saved.connect(apply_layout)
+	menu.mat_calib_pressed.connect(toggle_mat_calib)
 	add_child(menu)   # 자리와 크기는 SettingsMenu 가 모니터에 맞춰서 정해요
 	menu.show()
 
@@ -386,6 +417,7 @@ func ask_quit() -> void:
 func _log_screens() -> void:
 	var primary := DisplayServer.get_primary_screen()
 	LauncherLog.line("모니터 %d개 찾음" % DisplayServer.get_screen_count())
+	LauncherLog.line(SharedScreens.status_line(display.use_shared_screens))
 	for i in range(DisplayServer.get_screen_count()):
 		LauncherLog.line("모니터 %d: 위치 %s, 크기 %s, 배율 %.2f, 주 모니터 %s" % [
 			i + 1, DisplayServer.screen_get_position(i), DisplayServer.screen_get_size(i),
