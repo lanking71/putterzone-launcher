@@ -24,6 +24,7 @@ func _initialize() -> void:
 	_test_names_and_logos()
 	_test_fx_and_cards()
 	_test_old_rotate_key_ignored()
+	_test_shared_screens()
 	print("통과 %d / 실패 %d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -281,3 +282,61 @@ func _test_old_rotate_key_ignored() -> void:
 	d2.load_saved()
 	check("새 키는 저장·복원", d2.mat_rotate_180, true)
 	SettingsStore.reset()
+
+
+## 게임들과 같이 쓰는 화면 설정 (공용 파일 mat_shared.cfg 의 [screens] 칸)
+func _test_shared_screens() -> void:
+	var tmp := ProjectSettings.globalize_path("user://").path_join("_test_shared_screens_%d" % int(Time.get_unix_time_from_system() * 1000.0 + randi() % 1000))
+	DirAccess.make_dir_recursive_absolute(tmp.path_join("games"))
+	SettingsStore.configure(tmp.path_join("settings"), tmp.path_join("user"))
+	# 묶음 밖(games 폴더 없음)이면 경로 없음
+	check("묶음 밖 경로 없음", SharedScreens.path_for(tmp.path_join("nowhere")), "")
+	check("묶음 안 경로", SharedScreens.path_for(tmp), tmp.path_join("settings").path_join("mat_shared.cfg"))
+	var file := tmp.path_join("settings").path_join("mat_shared.cfg")
+	SharedScreens.override_path = file
+	# 게임이 [mat](C 값)과 [screens]를 써 둔 것처럼
+	var cfg := ConfigFile.new()
+	cfg.set_value("mat", "corners", PackedVector2Array([Vector2(1, 2), Vector2(3, 4), Vector2(5, 6), Vector2(7, 8)]))
+	var r := Rect2i(1920, 0, 1080, 1920)
+	cfg.set_value("screens", "mat_screen", 2)
+	cfg.set_value("screens", "main_screen", 3)
+	cfg.set_value("screens", "control_screen", 1)
+	cfg.set_value("screens", "main_screen_rect", r)
+	cfg.set_value("screens", "main_orientation", 2)
+	cfg.set_value("screens", "saved_by", "seotda")
+	DirAccess.make_dir_recursive_absolute(file.get_base_dir())
+	cfg.save(file)
+	SettingsStore.set_values("display", {"mat_screen": 0, "main_screen": 1, "test_mode": true})
+	var d := DisplaySettings.new()
+	d.use_shared_screens = true
+	d.apply_shared_values(SharedScreens.load_values())
+	check("공용 매트 모니터", d.mat_screen, 2)
+	check("공용 진행 모니터", d.main_screen, 3)
+	check("공용 터치 모니터", d.control_screen, 1)
+	check("공용 진행 자리", d.main_screen_rect, r)
+	check("공용 방향 세로", d.main_orientation, DisplaySettings.ORIENT_PORTRAIT)
+	# 끄면 공용 값을 안 써요
+	SettingsStore.set_values("display", {"use_shared_screens": false})
+	var off := DisplaySettings.new()
+	off.load_saved()
+	check("끄면 공용 안 씀", off.use_shared_screens, false)
+	check("시험 모드는 런처 것", off.test_mode, true)
+	# 런처가 저장하면 [screens]만 바뀌고 [mat](C 값)은 그대로
+	var on := DisplaySettings.new()
+	on.use_shared_screens = true
+	on.mat_screen = 1
+	on.main_screen = 0
+	on._save_shared_screens()
+	var after := ConfigFile.new()
+	after.load(file)
+	check("런처 저장 매트", after.get_value("screens", "mat_screen", -9), 1)
+	check("런처 저장 이름", after.get_value("screens", "saved_by", ""), "launcher")
+	check("C 값 그대로", after.get_value("mat", "corners", PackedVector2Array()).size(), 4)
+	check("로그 한 줄", SharedScreens.status_line(true).begins_with("[화면] 공용=예"), true)
+	check("로그 끔", SharedScreens.status_line(false).begins_with("[화면] 공용=끔"), true)
+	# 깨진 파일이어도 멈추지 않아요
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	f.store_string("[[[ 깨짐")
+	f.close()
+	check("깨진 파일 = 빈 값", SharedScreens.load_values(), {})
+	SharedScreens.override_path = ""

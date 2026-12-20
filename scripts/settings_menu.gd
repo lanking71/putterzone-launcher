@@ -13,6 +13,8 @@ var _main_pick: OptionButton
 var _touch_pick: OptionButton
 var _test_check: CheckButton
 var _rotate_check: CheckButton
+var _shared_check: CheckButton
+var _shared_label: Label
 var _orient_pick: OptionButton
 var _fx_pick: OptionButton
 var _music_check: CheckButton
@@ -79,6 +81,13 @@ func _build() -> void:
 		_orient_pick.add_item(o[1])
 		_orient_pick.set_item_metadata(_orient_pick.item_count - 1, o[0])
 	box.add_child(_orient_pick)
+	_shared_check = CheckButton.new()
+	_shared_check.text = "화면 설정 모든 게임 같이 쓰기 (게임 F2 와 같은 값)"
+	_shared_check.add_theme_font_size_override("font_size", 26)
+	_shared_check.custom_minimum_size.y = 58
+	box.add_child(_shared_check)
+	_shared_label = _text("", 22)
+	box.add_child(_shared_label)
 	_test_check = CheckButton.new()
 	_test_check.text = "시험 모드 (작은 창 3개)  — F11 로도 바꿔요"
 	_test_check.add_theme_font_size_override("font_size", 26)
@@ -198,6 +207,8 @@ func _load_into_widgets() -> void:
 	_select(_touch_pick, _display.control_screen)
 	_test_check.button_pressed = _display.test_mode
 	_rotate_check.button_pressed = _display.mat_rotate_180
+	_shared_check.button_pressed = _display.use_shared_screens
+	_shared_label.text = SharedScreens.describe(_display.use_shared_screens)
 	_select(_orient_pick, _display.main_orientation)
 	_select(_fx_pick, Fx.level)
 	_music_check.button_pressed = Fx.music_on
@@ -234,6 +245,7 @@ func _on_save() -> void:
 	_display.main_orientation = _value(_orient_pick)
 	_display.test_mode = _test_check.button_pressed
 	_display.mat_rotate_180 = _rotate_check.button_pressed
+	_display.use_shared_screens = _shared_check.button_pressed
 	_display.save()
 	Fx.level = _value(_fx_pick)
 	Fx.music_on = _music_check.button_pressed

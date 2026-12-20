@@ -153,12 +153,16 @@ func _apply_main_layout(portrait: bool, rotation: int) -> void:
 	monitor.set_layout(portrait)
 
 
+## 창 하나를 그 모니터에 꽉 채워요. 게임들과 똑같은 방법이에요:
+## 잠깐 창으로 바꿨다가 current_screen 으로 모니터를 고르고 전체화면.
+## (예전엔 자리·크기를 직접 넣었는데, 모니터가 3~4개이고 배율이 섞인 현장에서
+##  Windows 가 큰 창을 옆 모니터로 밀어 버려서 엉뚱한 모니터에 뜰 수 있었어요)
 func _fullscreen(w: Window, screen: int) -> void:
 	w.mode = Window.MODE_WINDOWED
-	w.borderless = true
-	w.position = DisplayServer.screen_get_position(screen)
-	w.size = DisplayServer.screen_get_size(screen)
+	w.borderless = false
+	w.current_screen = screen
 	w.mode = Window.MODE_FULLSCREEN
+	LauncherLog.line("%s → %d번 모니터 (요청 %d번)" % [w.title if w.title != "" else "2번 화면", w.current_screen + 1, screen + 1])
 
 
 func _small(w: Window, pos: Vector2i, window_size := TEST_SIZE) -> void:
@@ -386,6 +390,7 @@ func ask_quit() -> void:
 func _log_screens() -> void:
 	var primary := DisplayServer.get_primary_screen()
 	LauncherLog.line("모니터 %d개 찾음" % DisplayServer.get_screen_count())
+	LauncherLog.line(SharedScreens.status_line(display.use_shared_screens))
 	for i in range(DisplayServer.get_screen_count()):
 		LauncherLog.line("모니터 %d: 위치 %s, 크기 %s, 배율 %.2f, 주 모니터 %s" % [
 			i + 1, DisplayServer.screen_get_position(i), DisplayServer.screen_get_size(i),
