@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_test_old_rotate_key_ignored()
 	_test_shared_screens()
 	_test_mat_calib_shared()
+	_test_admin_panel()
 	print("통과 %d / 실패 %d" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -369,3 +370,26 @@ func _test_mat_calib_shared() -> void:
 	check("게임 모서리 비율", game.corners[1], Vector2(3600, 180))
 	check("게임 돌림", game.rotate_180, true)
 	SharedMat.override_dir = ""
+
+
+## 터치 관리자 메뉴: 로고 3초 꾹, 시험/실전 글자
+func _test_admin_panel() -> void:
+	check("2.9초는 아직", AdminPanel.held_long_enough(1000, 3900), false)
+	check("3초면 열림", AdminPanel.held_long_enough(1000, 4000), true)
+	check("안 눌렀으면 안 열림", AdminPanel.held_long_enough(-1, 99999), false)
+	var p := AdminPanel.new()
+	root.add_child(p)
+	check("처음엔 닫힘", p.is_open(), false)
+	p.open()
+	check("열림", p.is_open(), true)
+	var got := []
+	p.test_mode_pressed.connect(func() -> void: got.append("test"))
+	p.settings_pressed.connect(func() -> void: got.append("f2"))
+	p._on_test()
+	check("시험 모드 버튼 = 신호", got, ["test"])
+	check("시험 모드 버튼 뒤에도 열려 있음", p.is_open(), true)
+	p._close_then(p.settings_pressed)
+	check("설정 버튼 = 닫고 신호", [p.is_open(), got[-1]], [false, "f2"])
+	p.set_test_mode(true)
+	check("글자: 실전으로", p._test_btn.text.contains("실전 모드로"), true)
+	p.queue_free()
