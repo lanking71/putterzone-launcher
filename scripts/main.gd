@@ -17,6 +17,7 @@ var monitor: MonitorView
 var touch: TouchScreen
 var mat_view: MatView
 var mat_calib := LauncherMatCalib.new()   ## C 키: 매트 맞추기 (모든 게임 공용)
+var admin_panel := AdminPanel.new()   ## 3번 터치 화면 관리자 메뉴 (로고 3초 꾹)
 var _quit_dialog: Window
 var _hold_label: Label
 var _orient_override := -1   ## 개발용 캡처: --orient=portrait / landscape (저장 안 함)
@@ -42,6 +43,13 @@ func _ready() -> void:
 	mat_view = MatView.new()
 	mat_window = _make_window(ScreenViews.window_title("1번 매트"), mat_view)
 	touch_window = _make_window(ScreenViews.window_title("3번 터치"), touch)
+	touch_window.add_child(admin_panel)   # 터치 화면 맨 위에 (키보드 없는 터치 모니터용 F11·F2·C 버튼)
+	admin_panel.test_mode_pressed.connect(toggle_test_mode)
+	admin_panel.relayout_pressed.connect(func() -> void:
+		LauncherLog.line("관리자 메뉴: 화면 다시 맞추기")
+		_restore_windows())
+	admin_panel.settings_pressed.connect(open_settings)
+	admin_panel.mat_calib_pressed.connect(toggle_mat_calib)
 	LauncherMatCalib.setup_shared_path()
 	add_child(mat_calib)
 	mat_calib.setup(mat_window, mat_view)
@@ -138,6 +146,7 @@ func apply_layout() -> void:
 		_small(touch_window, rects[2].position, rects[2].size)
 	mat_window.show()
 	touch_window.show()
+	admin_panel.set_test_mode(display.test_mode)
 
 
 ## 2번 화면 배치: 가로(1920×1080) 또는 세로(1080×1920).
@@ -273,6 +282,55 @@ func _on_game_started(_info: GameInfo) -> void:
 	OS.low_processor_usage_mode = true
 
 
+## 게임이 끝나고 런처 창 3개를 다시 보여 줘요.
+## 2번 화면(맨 처음 창)은 게임 하는 동안 "작게 숨기기(최소화)" 해 둬서,
+## 숨긴 걸 풀자마자 같은 순간에 전체화면으로 바꾸면 Windows 가 가끔 무시해요 → 2번 화면이 안 나와요.
+## 그래서 ① 먼저 보통 창으로 풀고 ② 두 장면 쉬었다가 자리 잡기 ③ 1.5초 뒤에 다시 보고 틀렸으면 한 번 더.
+func _restore_windows() -> void:
+	var w := get_window()
+	if w.mode == Window.MODE_MINIMIZED:
+		w.mode = Window.MODE_WINDOWED
+	await get_tree().process_frame
+	await get_tree().process_frame
+	apply_layout()
+	_bring_to_front()
+	await get_tree().create_timer(1.5).timeout
+	if runner.is_running():
+		return
+	var problem := layout_problem()
+	if problem != "":
+		LauncherLog.line("창 다시 놓기 (%s)" % problem)
+		w.mode = Window.MODE_WINDOWED
+		await get_tree().process_frame
+		apply_layout()
+		_bring_to_front()
+
+
+func _bring_to_front() -> void:
+	for win: Window in [get_window(), mat_window, touch_window]:
+		if win.visible:
+			win.move_to_foreground()
+	touch_window.grab_focus()   # 터치가 바로 먹게
+
+
+## 창이 제자리에 없으면 이유 한 줄, 괜찮으면 "". (실전 모드에서 모니터가 2개 이상일 때만 봐요)
+func layout_problem() -> String:
+	var count := DisplayServer.get_screen_count()
+	if not display.uses_two_screens(count):
+		return ""
+	var fixed := display.fixed_for(count)
+	var w := get_window()
+	if w.mode != Window.MODE_FULLSCREEN:
+		return "2번 화면이 전체화면이 아님 (mode %d)" % w.mode
+	if w.current_screen != fixed.main_screen:
+		return "2번 화면이 %d번 모니터에 있음" % (w.current_screen + 1)
+	if not mat_window.visible or mat_window.current_screen != fixed.mat_screen:
+		return "1번 매트가 제자리에 없음"
+	if fixed.control_screen >= 0 and (not touch_window.visible or touch_window.current_screen != fixed.control_screen):
+		return "3번 터치가 제자리에 없음"
+	return ""
+
+
 func _on_game_failed(_info: GameInfo) -> void:
 	touch.show_notice("게임을 켜지 못했어요", 5.0)
 
@@ -280,8 +338,7 @@ func _on_game_failed(_info: GameInfo) -> void:
 func _on_game_finished(_info: GameInfo, _seconds: float, quick: bool) -> void:
 	AudioServer.set_bus_mute(0, false)
 	OS.low_processor_usage_mode = false
-	apply_layout()
-	get_window().grab_focus()
+	_restore_windows()
 	Fx.play("welcome")   # "어서 와요!"
 	touch.refresh()   # 방금 한 게임이 🕘최근·🔥인기에 들어가요
 	monitor.clear()
@@ -335,6 +392,7 @@ func toggle_test_mode() -> void:
 	display.test_mode = not display.test_mode
 	display.save()
 	apply_layout()
+	admin_panel.set_test_mode(display.test_mode)
 
 
 func open_settings() -> void:
