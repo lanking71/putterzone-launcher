@@ -216,13 +216,24 @@ func _test_order_and_english() -> void:
 
 func _test_mat_rotation() -> void:
 	var mat := MatView.new()
-	mat.set_rotated(true)
-	# 게임 매트(볼링·다트)와 같은 방향: 기본이 180도, 설정을 켜면 한 번 더 돌아서 0도
-	check("매트 180도 켜면 180도 돌아감", is_equal_approx(mat.rotation, PI), true)
-	mat.set_rotated(false)
-	var sp := MatView.start_point_in_picture()
-	check("출발 원 자리: 왼쪽 끝, 세로 가운데", sp.x < 300.0 and absf(sp.y - 540.0) < 10.0, true)
-	check("끄면 기본 방향(안 돌림)", is_equal_approx(mat.rotation, 0.0), true)
+	var mapping := MatMapping.new()
+	var usual := PackedVector2Array([Vector2(69, 176), Vector2(1884, 176), Vector2(1884, 1002), Vector2(69, 1002)])
+	var reversed := PackedVector2Array([usual[2], usual[3], usual[0], usual[1]])
+	for corners in [usual, reversed]:
+		mapping.set_corners(corners)
+		mat.set_mapping(mapping)
+		# 출발 원이 매트 왼쪽에 있을 때와 오른쪽에 있을 때 모두 시험해요.
+		for start in [Vector2(375.2, 956.4), Vector2(4044.8, 956.4)]:
+			mapping.set_start_circle(start, 150.0)
+			var center_px := mapping.mm_to_pixel(mapping.mat_mm / 2.0)
+			var start_px := mapping.mm_to_pixel(start)
+			var logo := mat.logo_transform()
+			var word := mat.wordmark_transform()
+			check("로고 가운데 = 매트 가운데", logo.origin.is_equal_approx(center_px), true)
+			check("글자 가운데 = 출발 원", word.origin.is_equal_approx(start_px), true)
+			check("로고 위쪽은 출발 원 반대쪽", (-logo.y).dot(center_px - start_px) > 0.0, true)
+			check("글자 위쪽은 출발 원 반대쪽", (-word.y).dot(center_px - start_px) > 0.0, true)
+	check("MatView 자체는 안 돌림", mat.rotation, 0.0)
 	mat.free()
 
 

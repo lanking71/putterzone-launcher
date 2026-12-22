@@ -128,7 +128,7 @@ func apply_layout() -> void:
 	var root_window := get_window()
 	var portrait := display.main_is_portrait(count)
 	_apply_main_layout(portrait, display.main_rotation(count))
-	mat_view.set_rotated(display.mat_rotate_180)
+	_reload_mat_mapping()
 	Fx.audio.apply_music()
 	if display.uses_two_screens(count):
 		_fullscreen(root_window, fixed.main_screen)
@@ -147,6 +147,21 @@ func apply_layout() -> void:
 	mat_window.show()
 	touch_window.show()
 	admin_panel.set_test_mode(display.test_mode)
+
+
+## C 에서 저장한 모서리와 돌림 값으로 1번 매트를 그려요.
+## 맞추는 중에는 지금 보이는 빨간 점 화면을 건드리지 않아요.
+func _reload_mat_mapping() -> void:
+	if mat_calib.active:
+		return
+	var mapping := MatMapping.new(LauncherMatCalib.PICTURE)
+	var found := mapping.load_saved()
+	if not mapping.shared_applied:
+		mapping.rotate_180 = display.mat_rotate_180
+	if mapping.full_window and not found:
+		mapping.set_full_window(true)
+	mat_view.set_mapping(mapping)
+	mat_window.canvas_transform = Transform2D(PI, LauncherMatCalib.PICTURE) if mapping.rotate_180 else Transform2D.IDENTITY
 
 
 ## 2번 화면 배치: 가로(1920×1080) 또는 세로(1080×1920).
@@ -382,6 +397,7 @@ func toggle_mat_calib() -> void:
 
 
 func _on_mat_calib_finished(saved_to_shared: bool) -> void:
+	_reload_mat_mapping()
 	var text := "매트 맞춤 저장! 모든 게임에 같이 적용돼요" if saved_to_shared else "매트 맞춤 저장 (런처 묶음 밖이라 게임에는 안 가요)"
 	touch.show_notice(text, 5.0)
 	LauncherLog.line("[MAT] 런처에서 C 저장 · " + LauncherMatCalib.describe().replace("\n", " · "))
