@@ -58,7 +58,7 @@ static func load_values() -> Dictionary:
 	if not cfg.has_section_key(SECTION, "corners") or not cfg.has_section_key(SECTION, "picture"):
 		return {}
 	var corners = cfg.get_value(SECTION, "corners")
-	if not (corners is PackedVector2Array) or corners.size() != 4:
+	if not (corners is PackedVector2Array) or not MatMapping.valid_quad(corners):
 		return {}
 	for point in corners:
 		if not (is_finite(point.x) and is_finite(point.y)):
@@ -188,13 +188,4 @@ static func describe(use_shared := true) -> String:
 
 ## 이 게임의 id (launcher/game.json 의 id). 파일을 못 찾으면 프로젝트 이름.
 static func game_id() -> String:
-	var candidates: Array[String] = ["res://launcher/game.json"]
-	var exe_dir := OS.get_executable_path().get_base_dir()
-	candidates.append(exe_dir.path_join("launcher").path_join("game.json"))
-	candidates.append(exe_dir.path_join("game.json"))
-	for file in candidates:
-		if FileAccess.file_exists(file):
-			var parsed = JSON.parse_string(FileAccess.get_file_as_string(file))
-			if parsed is Dictionary and str(parsed.get("id", "")) != "":
-				return str(parsed["id"])
-	return str(ProjectSettings.get_setting("application/config/name", "game"))
+	return "launcher"

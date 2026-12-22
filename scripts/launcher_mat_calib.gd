@@ -12,16 +12,18 @@ extends Node
 ## 매트 180도: 공용 파일에 저장된 돌림 값으로 그려요 (모서리와 짝이라서). 없으면 런처 F2 값.
 
 signal started
-signal finished(saved_to_shared: bool)
+signal finished(saved: bool, saved_to_shared: bool)
 
 ## 프로젝터 그림 크기 (런처 1번 창은 1920×1080 으로 그려요)
 const PICTURE := Vector2(1920, 1080)
 
 var mapping: MatMapping
 var calibration: MatCalibration
+var panel: CalibrationPanel
 var active := false
 var _mat_window: Window
 var _mat_view: CanvasItem
+var _touch_window: Window
 var _save_button := Button.new()
 
 
@@ -35,12 +37,19 @@ static func setup_shared_path() -> void:
 		SharedMat.override_dir = exe_dir.path_join("settings")
 
 
-func setup(mat_window: Window, mat_view: CanvasItem) -> void:
+func setup(mat_window: Window, mat_view: CanvasItem, touch_window: Window) -> void:
 	_mat_window = mat_window
 	_mat_view = mat_view
+	_touch_window = touch_window
 	calibration = MatCalibration.new()
 	calibration.finished.connect(_on_calibration_finished)
+	calibration.mode_changed.connect(_refresh)
 	_mat_window.add_child.call_deferred(calibration)
+	panel = CalibrationPanel.new()
+	panel.calibration = calibration
+	panel.align_requested.connect(func() -> void: calibration.toggle_align(_trapezoid()))
+	panel.z_index = 100
+	_touch_window.add_child.call_deferred(panel)
 	_save_button.text = "저장하고 끝내기 (C)"
 	_save_button.position = Vector2(1180, 950)
 	_save_button.size = Vector2(400, 66)
@@ -52,20 +61,19 @@ func setup(mat_window: Window, mat_view: CanvasItem) -> void:
 
 
 ## 맞추기 시작: 공용 값(없으면 런처 자기 값)을 불러와서 빨간 점을 보여 줘요.
-func start(launcher_rotate: bool) -> void:
+func start() -> void:
 	if active:
 		return
 	mapping = MatMapping.new(PICTURE)
-	var found := mapping.load_saved()
-	if not mapping.shared_applied:
-		mapping.rotate_180 = launcher_rotate
+	# 편집을 열기만 해도 공용 파일을 쓰는 일이 없게 해요.
+	var found := mapping.load_saved(false)
 	if mapping.full_window and not found:
 		mapping.set_full_window(true)
 	active = true
 	_mat_view.visible = false   # 런처 매트 그림은 잠깐 숨기고 맞추기 화면만
-	_mat_window.canvas_transform = Transform2D(PI, PICTURE) if mapping.rotate_180 else Transform2D.IDENTITY
 	calibration.begin(mapping)
-	calibration._start_mode(MatCalibration.Mode.CORNERS)   # 볼트래커가 없어서 모서리 맞추기만
+	panel.fit(Vector2(_touch_window.content_scale_size))
+	_touch_window.grab_focus.call_deferred()
 	started.emit()
 
 
@@ -76,32 +84,73 @@ func stop() -> void:
 	calibration.end()
 
 
-func toggle(launcher_rotate: bool) -> void:
+func toggle() -> void:
 	if active:
 		stop()
 	else:
-		start(launcher_rotate)
+		start()
 
 
 ## 키 처리. 맞추는 중에 쓴 키면 true.
 func handle_key(key: InputEventKey) -> bool:
-	if not active or not key.pressed or key.echo:
+	if not active:
 		return false
+	# 보정 중에는 다른 런처 단축키나 게임 카드에 키가 가지 않게 해요.
+	if key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
+		return true
+	if key.keycode == KEY_SHIFT:
+		calibration.set_step(key.pressed)
+	if not key.pressed:
+		return true
+	var directions := {KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT, KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN}
+	if key.keycode in directions:
+		calibration.set_step(key.shift_pressed)
+		calibration.move_selected(directions[key.keycode])
+		return true
+	if key.echo:
+		return true
+	if key.keycode >= KEY_1 and key.keycode <= KEY_4:
+		calibration.select_number(key.keycode - KEY_1 + 1)
+		return true
+	if key.keycode >= KEY_KP_1 and key.keycode <= KEY_KP_4:
+		calibration.select_number(key.keycode - KEY_KP_1 + 1)
+		return true
 	match key.keycode:
+		KEY_C, KEY_ENTER, KEY_KP_ENTER:
+			stop()
+		KEY_ESCAPE:
+			calibration.cancel()
+		KEY_T:
+			calibration.toggle_rotation()
+		KEY_HOME:
+			calibration.select_target(MatCalibration.CENTER_TARGET)
+		KEY_END:
+			calibration.select_target(MatCalibration.RADIUS_TARGET)
+		KEY_PAGEUP:
+			calibration.select_next(-1)
+		KEY_PAGEDOWN:
+			calibration.select_next(1)
 		KEY_A:
 			calibration.toggle_align(_trapezoid())
 		KEY_Z:
 			calibration.undo_align()
-		_:
-			return false
 	return true
 
 
-func _on_calibration_finished() -> void:
+func _refresh() -> void:
+	_mat_window.canvas_transform = calibration.projection_transform()
+	_save_button.position = calibration.projection_transform().affine_inverse() * Vector2(1180, 970)
+	_save_button.rotation = PI if mapping.rotate_180 else 0.0
+	panel.refresh()
+
+
+func _on_calibration_finished(saved: bool) -> void:
 	active = false
-	_mat_window.canvas_transform = Transform2D.IDENTITY
+	panel.refresh()
+	_mat_window.canvas_transform = calibration.projection_transform()
 	_mat_view.visible = true
-	finished.emit(mapping.shared_saved)
+	_touch_window.grab_focus.call_deferred()
+	finished.emit(saved, saved and mapping.shared_saved)
 
 
 func _trapezoid() -> bool:

@@ -80,15 +80,15 @@ func window_corners() -> PackedVector2Array:
 
 
 ## "볼트래커 매트 = 프로젝터 그림 전체" 켜기 / 끄기
-## reset = true (F2 에서 방금 바꿨을 때): 켜면 그림 네 귀퉁이 십자로, 끄면 기본 자리로 모서리를 다시 놓고 저장해요.
-## reset = false (게임을 켤 때): C 키로 맞춰 둔 값이 있으면 그대로 써요.
+## 이미 저장된 C 모서리는 F2 옵션 변경에도 보존해요.
 func set_full_window(on: bool, reset := false) -> void:
 	full_window = on
+	if calibrated:
+		return
 	if on:
-		if reset or not calibrated:
-			set_corners(window_corners())
-			if reset:
-				save()
+		set_corners(window_corners())
+		if reset:
+			save()
 	elif reset:
 		calibrated = false
 		SettingsStore.set_values("mat", {"corners": null})
@@ -168,9 +168,10 @@ func fit_to_points(mm_points: Array, pixel_points: Array, weights: Array = []) -
 	var new_corners := PackedVector2Array()
 	for uv in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 		var den: float = g * uv.x + hh * uv.y + 1.0
+		if den <= 0.000001:
+			return false
 		new_corners.append(Vector2((a * uv.x + b * uv.y + c) / den, (d * uv.x + e * uv.y + f) / den))
-	set_corners(new_corners)
-	return true
+	return set_corners(new_corners)
 
 
 ## 8×9 식(마지막 칸이 답 쪽)을 가우스 소거로 풀어요. 못 풀면 빈 배열.
@@ -199,8 +200,26 @@ static func _solve(m: Array) -> Array:
 
 
 ## 네 모서리를 정하고 계산식을 다시 만들어요.
-func set_corners(new_corners: PackedVector2Array) -> void:
-	assert(new_corners.size() == 4)
+static func valid_quad(points: PackedVector2Array) -> bool:
+	if points.size() != 4:
+		return false
+	var winding := 0.0
+	for i in range(4):
+		var a := points[i]
+		var b := points[(i + 1) % 4]
+		var c := points[(i + 2) % 4]
+		if not a.is_finite() or a.distance_to(b) < 1.0:
+			return false
+		var cross := (b - a).cross(c - b)
+		if absf(cross) < 1.0 or (i > 0 and cross * winding <= 0.0):
+			return false
+		winding = cross
+	return true
+
+
+func set_corners(new_corners: PackedVector2Array) -> bool:
+	if not valid_quad(new_corners):
+		return false
 	corners = new_corners.duplicate()
 	var p0 := corners[0]
 	var p1 := corners[1]
@@ -227,6 +246,7 @@ func set_corners(new_corners: PackedVector2Array) -> void:
 	_e = p3.y - p0.y + _h * p3.y
 	_f = p0.y
 	changed.emit()
+	return true
 
 
 ## "자동 정렬": 손으로 얼추 맞춘 네 모서리를 반듯하게 정리한 새 모서리를 돌려줘요.
@@ -302,7 +322,8 @@ func save_start_circle() -> void:
 ## "모든 게임 같이 쓰기" 가 켜져 있으면 공용 파일에도 같이 써요.
 func save() -> void:
 	calibrated = true
-	SettingsStore.set_values("mat", {"corners": rounded_corners(corners)})
+	var values := {"corners": rounded_corners(corners), "start_circle": custom_start.snappedf(0.01) if custom_start.z > 0.0 else null}
+	SettingsStore.set_values("mat", values)
 	_save_shared()
 
 
@@ -345,19 +366,17 @@ func _save_shared() -> void:
 ##   2) 공용 파일이 없고 이 게임에 맞춘 값이 있으면, 그 값으로 공용 파일을 새로 만들어요.
 ##   3) 둘 다 없으면 기본 자리.
 ## 꺼져 있으면 예전처럼 이 게임 settings 만 써요.
-func load_saved() -> bool:
+func load_saved(persist := true) -> bool:
 	shared_applied = false
 	if not use_shared() or SharedMat.path() == "":
 		return _load_own()
 	var shared := SharedMat.load_values()
 	if not shared.is_empty():
-		_apply_shared(shared)
+		_apply_shared(shared, persist)
 		return true
 	var found := _load_own()
-	if found or custom_start.z > 0.0:
+	if persist and (found or custom_start.z > 0.0):
 		# 처음 한 번: 이미 C 를 해 둔 게임 하나만 켜도 다른 게임이 따라와요
-		rotate_180 = bool(SettingsStore.get_value("display", "mat_rotate_180", false))
-		full_window = bool(SettingsStore.get_value("display", "mat_full_window", false))
 		_save_shared()
 	return found
 
@@ -368,15 +387,15 @@ func _load_own() -> bool:
 	if circle is Vector3:
 		custom_start = circle
 	var saved = SettingsStore.get_value("mat", "corners", null)
-	if saved is PackedVector2Array and saved.size() == 4:
-		calibrated = true
-		set_corners(saved)
-		return true
-	return false
+	calibrated = saved is PackedVector2Array and set_corners(saved)
+	full_window = bool(SettingsStore.get_value("display", "mat_full_window", false))
+	# 예전 C 보정에는 방향이 없을 수 있어요. 당시 기본 방향(0도)을 유지해요.
+	rotate_180 = bool(SettingsStore.get_value("display", "mat_rotate", false))
+	return calibrated
 
 
 ## 공용 파일 값을 써요. 모서리는 그림 크기 비율로 바꾸고, 이 게임 settings 에도 똑같이 복사해 둬요.
-func _apply_shared(shared: Dictionary) -> void:
+func _apply_shared(shared: Dictionary, persist := true) -> void:
 	var from: Vector2 = shared["picture"]
 	var scale := picture_size / from
 	var scaled := PackedVector2Array()
@@ -390,7 +409,7 @@ func _apply_shared(shared: Dictionary) -> void:
 	full_window = bool(shared["mat_full_window"])
 	shared_applied = true
 	# 공용 파일이 없어져도 남게 이 게임 settings 에도 복사
-	SettingsStore.set_values("mat", {
-		"corners": scaled,
-		"start_circle": custom_start if custom_start.z > 0.0 else null,
-	})
+	if persist:
+		var circle = custom_start if custom_start.z > 0.0 else null
+		if SettingsStore.get_value("mat", "corners", null) != scaled or SettingsStore.get_value("mat", "start_circle", null) != circle:
+			SettingsStore.set_values("mat", {"corners": scaled, "start_circle": circle})

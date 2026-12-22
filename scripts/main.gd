@@ -23,6 +23,10 @@ var _hold_label: Label
 var _orient_override := -1   ## 개발용 캡처: --orient=portrait / landscape (저장 안 함)
 var _starting := false   ## 시작 팡파레를 울리는 동안 true (두 번 눌러도 한 번만 켜요)
 var _last_screen_count := 0   ## apply_layout 때 모니터가 몇 개였는지
+var _last_key_event := 0
+var _last_key_consumed := false
+var _keys_down := {}
+var _consumed_keys := {}
 
 
 func _ready() -> void:
@@ -52,9 +56,8 @@ func _ready() -> void:
 	admin_panel.mat_calib_pressed.connect(toggle_mat_calib)
 	LauncherMatCalib.setup_shared_path()
 	add_child(mat_calib)
-	mat_calib.setup(mat_window, mat_view)
+	mat_calib.setup(mat_window, mat_view, touch_window)
 	mat_calib.finished.connect(_on_mat_calib_finished)
-	root_window.window_input.connect(_on_window_input)
 	stats.load_from(PlayStats.default_path())
 	runner.stats = stats
 	add_child(runner)
@@ -62,11 +65,11 @@ func _ready() -> void:
 	runner.failed.connect(_on_game_failed)
 	runner.finished.connect(_on_game_finished)
 	touch.game_selected.connect(func(info: GameInfo) -> void:
-		if not runner.is_running():
+		if not runner.is_running() and not mat_calib.active:
 			monitor.show_game(info)
 			Fx.audio.play_voice(info.voice_path()))   # 예: "볼링 시작!"
 	touch.start_pressed.connect(func(info: GameInfo) -> void:
-		if not runner.is_running() and not _starting:  # 켜져 있는 동안은 무시
+		if not runner.is_running() and not _starting and not mat_calib.active:  # 켜져 있는 동안은 무시
 			_start_with_fanfare(info))
 	_log_screens()
 	_start_screen_watch()
@@ -108,7 +111,7 @@ func _make_window(window_title: String, content: Control) -> Window:
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	w.content_scale_size = Vector2i(1920, 1080)
 	w.close_requested.connect(func() -> void: pass)  # 닫기 버튼 무시
-	w.window_input.connect(_on_window_input)
+	w.window_input.connect(_on_window_input.bind(w))
 	w.add_child(content)
 	add_child.call_deferred(w)
 	return w
@@ -118,6 +121,8 @@ func _make_window(window_title: String, content: Control) -> Window:
 
 ## 저장된 화면 설정대로 창 3개를 놓아요.
 func apply_layout() -> void:
+	if mat_calib.active:
+		return
 	display.load_saved()
 	var count := DisplayServer.get_screen_count()
 	if _orient_override >= 0:
@@ -156,10 +161,12 @@ func _reload_mat_mapping() -> void:
 		return
 	var mapping := MatMapping.new(LauncherMatCalib.PICTURE)
 	var found := mapping.load_saved()
-	if not mapping.shared_applied:
-		mapping.rotate_180 = display.mat_rotate_180
 	if mapping.full_window and not found:
 		mapping.set_full_window(true)
+	_apply_mat_mapping(mapping)
+
+
+func _apply_mat_mapping(mapping: MatMapping) -> void:
 	mat_view.set_mapping(mapping)
 	mat_window.canvas_transform = Transform2D(PI, LauncherMatCalib.PICTURE) if mapping.rotate_180 else Transform2D.IDENTITY
 
@@ -363,11 +370,39 @@ func _on_game_finished(_info: GameInfo, _seconds: float, quick: bool) -> void:
 
 # ================== 키 ==================
 
-func _on_window_input(event: InputEvent) -> void:
+## 루트 창은 _input, 별도 창은 window_input으로 받아요.
+## 루트의 window_input도 연결하면 별도 창의 키가 두 번 전달될 수 있어요.
+func _input(event: InputEvent) -> void:
+	_on_window_input(event, get_window())
+
+
+func _on_window_input(event: InputEvent, source: Window) -> void:
 	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
+	# 같은 실제 키가 창 신호와 루트 입력에 함께 도착해도 한 번만 써요.
+	if key.get_instance_id() == _last_key_event:
+		if _last_key_consumed:
+			source.set_input_as_handled()
+		return
+	_last_key_event = key.get_instance_id()
+	var code := key.keycode
+	var consumed := mat_calib.active or code == KEY_C or _consumed_keys.has(code)
+	_last_key_consumed = consumed
+	if consumed:
+		source.set_input_as_handled()
+	if key.pressed:
+		if not key.echo and _keys_down.has(code):
+			return
+		_keys_down[code] = true
+		if consumed:
+			_consumed_keys[code] = true
+	else:
+		_keys_down.erase(code)
+		_consumed_keys.erase(code)
 	if mat_calib.handle_key(key):
+		return
+	if consumed and code != KEY_C:
 		return
 	match key.keycode:
 		KEY_C:
@@ -388,22 +423,50 @@ func _on_window_input(event: InputEvent) -> void:
 
 ## C 키 / F2 버튼: 매트 맞추기 시작 ↔ 저장하고 끝내기. 게임이 켜져 있는 동안은 안 해요.
 func toggle_mat_calib() -> void:
-	if runner.is_running():
+	if runner.is_running() or _starting:
 		return
-	display.load_saved()
-	mat_calib.toggle(display.mat_rotate_180)
-	if mat_calib.active:
-		touch.show_notice("매트 맞추기: 1번 매트의 빨간 점 4개를 매트 모서리에 끌어 맞추고 C (또는 매트의 [저장하고 끝내기])", 8.0)
+	if not mat_calib.active:
+		admin.release()
+		admin_panel.close()
+		admin_panel.hide()
+		touch.hide()
+		var menu := get_node_or_null("SettingsMenu")
+		if menu:
+			menu.queue_free()
+	mat_calib.toggle()
 
 
-func _on_mat_calib_finished(saved_to_shared: bool) -> void:
-	_reload_mat_mapping()
-	var text := "매트 맞춤 저장! 모든 게임에 같이 적용돼요" if saved_to_shared else "매트 맞춤 저장 (런처 묶음 밖이라 게임에는 안 가요)"
+func _on_mat_calib_finished(saved: bool, saved_to_shared: bool) -> void:
+	# 취소할 때는 복원된 값을 사용해요. 설정을 다시 읽거나 쓰지 않아요.
+	var mapping := mat_calib.mapping
+	if saved:
+		mapping.set_corners(MatMapping.rounded_corners(mapping.corners))
+		mapping.custom_start = mapping.custom_start.snappedf(0.01)
+		display.mat_rotate_180 = mapping.rotate_180
+	_apply_mat_mapping(mapping)
+	touch.show()
+	admin_panel.show()
+	var text := "매트 맞추기를 취소했어요"
+	if saved_to_shared:
+		text = "매트 맞춤 저장! 모든 게임에 같이 적용돼요"
+	elif saved:
+		var stored_circle = mapping.custom_start if mapping.custom_start.z > 0.0 else null
+		var local_saved: bool = (SettingsStore.get_value("mat", "corners", null) == mapping.corners
+			and SettingsStore.get_value("mat", "start_circle", null) == stored_circle
+			and SettingsStore.get_value("display", "mat_rotate", null) == mapping.rotate_180)
+		if not local_saved:
+			text = "매트 맞춤을 저장하지 못했어요"
+		elif MatMapping.use_shared() and SharedMat.path() != "":
+			text = "공용 저장 실패! 런처에서만 사용해요"
+		else:
+			text = "매트 맞춤 저장 (런처에서만 사용해요)"
 	touch.show_notice(text, 5.0)
-	LauncherLog.line("[MAT] 런처에서 C 저장 · " + LauncherMatCalib.describe().replace("\n", " · "))
+	LauncherLog.line("[MAT] " + text + " · 모서리=" + str(mapping.corners) + " · 돌림=" + str(mapping.rotate_180))
 
 
 func toggle_test_mode() -> void:
+	if mat_calib.active:
+		return
 	display.load_saved()
 	display.test_mode = not display.test_mode
 	display.save()
@@ -412,6 +475,8 @@ func toggle_test_mode() -> void:
 
 
 func open_settings() -> void:
+	if mat_calib.active:
+		return
 	if has_node("SettingsMenu"):   # 이미 열려 있으면 또 열지 않아요
 		return
 	display.load_saved()
@@ -510,7 +575,7 @@ func _start_screen_watch() -> void:
 func _check_screen_count() -> void:
 	if _last_screen_count == 0 or DisplayServer.get_screen_count() == _last_screen_count:
 		return
-	if runner.is_running() or _starting:
+	if runner.is_running() or _starting or mat_calib.active:
 		return   # 게임이 켜져 있는 동안은 건드리지 않아요. (게임이 끝나면 apply_layout 이 해요)
 	_log_screens()
 	apply_layout()
