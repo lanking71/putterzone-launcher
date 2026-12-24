@@ -29,6 +29,8 @@ var holes_total := 0
 const HOLE_RADIUS_MM := 54.0
 ## 프로젝터 그림 안에서 매트 네 모서리 위치 (픽셀)
 var corners := PackedVector2Array()
+## 흰점 중심이 실제 모서리에서 각각 안쪽으로 떨어진 거리(mm).
+var marker_inset_mm := 0.0
 ## C 키로 모서리를 직접 맞췄는지 (false 면 그림 가운데에 매트 비율 그대로 놓아요)
 var calibrated := false
 ## true 면 볼트래커 매트(mm) = 프로젝터 그림 전체 (볼트래커가 그림 모서리로 맞췄을 때)
@@ -121,6 +123,25 @@ func mm_to_pixel(mm: Vector2) -> Vector2:
 	var v := mm.y / mat_mm.y
 	var w := _g * u + _h * v + 1.0
 	return Vector2((_a * u + _b * v + _c) / w, (_d * u + _e * v + _f) / w)
+
+
+## 원 전체가 프로젝터 그림 안에 있는지 확인해요. 원근 변환의 네 변을 검사해요.
+func circle_fits_picture(center: Vector2, radius: float) -> bool:
+	var bounds := [Vector3(_g, _h, 1), Vector3(_a, _b, _c), Vector3(_d, _e, _f),
+		Vector3(picture_size.x * _g - _a, picture_size.x * _h - _b, picture_size.x - _c),
+		Vector3(picture_size.y * _g - _d, picture_size.y * _h - _e, picture_size.y - _f)]
+	for bound: Vector3 in bounds:
+		var normal := Vector2(bound.x, bound.y) / mat_mm
+		var minimum := normal.dot(center) + bound.z - radius * normal.length()
+		if not is_finite(minimum) or minimum < 0.0 or (bound == bounds[0] and minimum <= 0.0):
+			return false
+	return true
+
+
+static func read_marker_inset(value: Variant) -> float:
+	if (value is float or value is int) and is_finite(float(value)):
+		return maxf(float(value), 0.0)
+	return 0.0
 
 
 ## 매트 화면 픽셀 위치 → 매트 mm 위치 (mm_to_pixel 의 반대)
@@ -320,10 +341,14 @@ func save_start_circle() -> void:
 
 ## 맞춘 모서리를 저장해요. (다음에 켜도 그대로)
 ## "모든 게임 같이 쓰기" 가 켜져 있으면 공용 파일에도 같이 써요.
-func save() -> void:
+func save(inset_only := false) -> void:
 	calibrated = true
-	var values := {"corners": rounded_corners(corners), "start_circle": custom_start.snappedf(0.01) if custom_start.z > 0.0 else null}
+	var values := {"corners": rounded_corners(corners), "start_circle": custom_start.snappedf(0.01) if custom_start.z > 0.0 else null,
+		"marker_inset_mm": marker_inset_mm}
 	SettingsStore.set_values("mat", values)
+	if inset_only and shared_applied and use_shared() and not SharedMat.load_values().is_empty():
+		shared_saved = SharedMat.save_values({"marker_inset_mm": marker_inset_mm}, SharedMat.game_id())
+		return
 	_save_shared()
 
 
@@ -354,6 +379,7 @@ func _save_shared() -> void:
 		"picture": picture_size,
 		"mat_rotate_180": rotate_180,
 		"mat_full_window": full_window,
+		"marker_inset_mm": marker_inset_mm,
 	}
 	if custom_start.z > 0.0:
 		values["start_circle"] = custom_start.snappedf(0.01)
@@ -383,6 +409,7 @@ func load_saved(persist := true) -> bool:
 
 ## 이 게임 자기 settings 의 값을 불러와요.
 func _load_own() -> bool:
+	marker_inset_mm = read_marker_inset(SettingsStore.get_value("mat", "marker_inset_mm", 0.0))
 	var circle = SettingsStore.get_value("mat", "start_circle", null)
 	if circle is Vector3:
 		custom_start = circle
@@ -405,11 +432,12 @@ func _apply_shared(shared: Dictionary, persist := true) -> void:
 	calibrated = true
 	set_corners(scaled)
 	custom_start = shared.get("start_circle", Vector3.ZERO)
+	marker_inset_mm = read_marker_inset(shared.get("marker_inset_mm", 0.0))
 	rotate_180 = bool(shared["mat_rotate_180"])
 	full_window = bool(shared["mat_full_window"])
 	shared_applied = true
 	# 공용 파일이 없어져도 남게 이 게임 settings 에도 복사
 	if persist:
 		var circle = custom_start if custom_start.z > 0.0 else null
-		if SettingsStore.get_value("mat", "corners", null) != scaled or SettingsStore.get_value("mat", "start_circle", null) != circle:
-			SettingsStore.set_values("mat", {"corners": scaled, "start_circle": circle})
+		if SettingsStore.get_value("mat", "corners", null) != scaled or SettingsStore.get_value("mat", "start_circle", null) != circle or SettingsStore.get_value("mat", "marker_inset_mm", 0.0) != marker_inset_mm:
+			SettingsStore.set_values("mat", {"corners": scaled, "start_circle": circle, "marker_inset_mm": marker_inset_mm})

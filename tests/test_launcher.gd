@@ -380,6 +380,20 @@ func _test_mat_calib_shared() -> void:
 	check("게임이 공용 값 읽음", game.shared_applied, true)
 	check("게임 모서리 비율", game.corners[1], Vector2(3600, 180))
 	check("게임 돌림", game.rotate_180, true)
+	# 여백만 저장할 때 공용 파일의 해상도와 모서리 소수점까지 그대로 남겨요.
+	var original := PackedVector2Array([Vector2(200.123, 160.456), Vector2(3600.789, 180.123),
+		Vector2(3620.456, 2000.789), Vector2(220.123, 1980.456)])
+	SharedMat.save_values({"corners": original, "picture": Vector2(3840, 2160)}, "old")
+	var mat_before := SharedMat.load_values()
+	m.load_saved(false)
+	m.marker_inset_mm = 150.0
+	m.save(true)
+	var mat_after := SharedMat.load_values()
+	check("여백만 저장", mat_after["marker_inset_mm"], 150.0)
+	check("저장된 모서리 소수점 보존", mat_after["corners"], mat_before["corners"])
+	check("원래 그림 크기 보존", mat_after["picture"], mat_before["picture"])
+	check("저장된 돌림 보존", mat_after["mat_rotate_180"], mat_before["mat_rotate_180"])
+	check("화면 번호 보존", SharedMat.load_section(SharedMat.SCREENS_SECTION).get("mat_screen", -1), 2)
 	SharedMat.override_dir = ""
 
 

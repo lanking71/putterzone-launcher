@@ -71,6 +71,7 @@ static func load_values() -> Dictionary:
 		"picture": picture,
 		"mat_rotate_180": bool(cfg.get_value(SECTION, "mat_rotate_180", false)),
 		"mat_full_window": bool(cfg.get_value(SECTION, "mat_full_window", false)),
+		"marker_inset_mm": MatMapping.read_marker_inset(cfg.get_value(SECTION, "marker_inset_mm", 0.0)),
 		"saved_by": str(cfg.get_value(SECTION, "saved_by", "")),
 		"saved_at": str(cfg.get_value(SECTION, "saved_at", "")),
 	}

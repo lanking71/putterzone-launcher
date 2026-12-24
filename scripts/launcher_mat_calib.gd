@@ -7,7 +7,7 @@ extends Node
 ## 묶음 폴더 settings\mat_shared.cfg 의 [mat] 칸에 써져서 모든 게임이 그 값을 써요.
 ## (게임에서 C 를 해도 같은 칸에 써지니까, 어디서 하든 마지막에 맞춘 값이 모두에게 적용돼요)
 ##
-## 런처는 볼트래커에 연결하지 않아서 "공 맞추기"·"홀컵 맞추기"는 없고 모서리만 맞춰요.
+## C 보정 중에만 볼트래커와 연결해요.
 ## 출발 원도 끌어서 옮기거나 크기를 바꿀 수 있어요 (매트 4420×1920mm 기준).
 ## 매트 180도: 공용 파일에 저장된 돌림 값으로 그려요 (모서리와 짝이라서). 없으면 런처 F2 값.
 
@@ -21,6 +21,8 @@ var mapping: MatMapping
 var calibration: MatCalibration
 var panel: CalibrationPanel
 var active := false
+var tracker := GolfTrackerClient.new()
+var link := MarkerLink.new()
 var _mat_window: Window
 var _mat_view: CanvasItem
 var _touch_window: Window
@@ -47,6 +49,17 @@ func setup(mat_window: Window, mat_view: CanvasItem, touch_window: Window) -> vo
 	_mat_window.add_child.call_deferred(calibration)
 	panel = CalibrationPanel.new()
 	panel.calibration = calibration
+	panel.link = link
+	link.calibration = calibration
+	link.client = tracker
+	var port = SettingsStore.get_value("tracker", "port", 9000)
+	if port is int and port > 0 and port <= 65535:
+		tracker.port = port
+	tracker.connection_changed.connect(func(connected: bool, _text: String): link.on_connection(connected))
+	tracker.marker_message.connect(link.on_message)
+	link.changed.connect(panel.refresh)
+	add_child(tracker)
+	add_child(link)
 	panel.align_requested.connect(func() -> void: calibration.toggle_align(_trapezoid()))
 	panel.z_index = 100
 	_touch_window.add_child.call_deferred(panel)
@@ -71,7 +84,9 @@ func start() -> void:
 		mapping.set_full_window(true)
 	active = true
 	_mat_view.visible = false   # 런처 매트 그림은 잠깐 숨기고 맞추기 화면만
+	link.notice = ""
 	calibration.begin(mapping)
+	tracker.open(mapping)
 	panel.fit(Vector2(_touch_window.content_scale_size))
 	_touch_window.grab_focus.call_deferred()
 	started.emit()
@@ -80,6 +95,10 @@ func start() -> void:
 ## 저장하고 끝내요. (C 키 / 화면 버튼)
 func stop() -> void:
 	if not active:
+		return
+	if link.busy():
+		link.cancel()
+		calibration.cancel()
 		return
 	calibration.end()
 
@@ -96,7 +115,23 @@ func handle_key(key: InputEventKey) -> bool:
 	if not active:
 		return false
 	# 보정 중에는 다른 런처 단축키나 게임 카드에 키가 가지 않게 해요.
+	if link.busy():
+		if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
+			link.cancel()
+		return true
 	if key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
+		return true
+	if calibration.view != MatCalibration.View.EDIT:
+		if key.pressed and not key.echo:
+			if key.keycode == KEY_ESCAPE:
+				calibration.cancel_view()
+			elif calibration.view == MatCalibration.View.MANUAL:
+				match key.keycode:
+					KEY_M: calibration.start_manual()
+					KEY_0, KEY_1, KEY_2, KEY_3, KEY_4: calibration.show_marker(key.keycode - KEY_0)
+					KEY_KP_0, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4: calibration.show_marker(key.keycode - KEY_KP_0)
+					KEY_T: calibration.toggle_rotation()
+					KEY_C, KEY_ENTER, KEY_KP_ENTER: stop()
 		return true
 	if key.keycode == KEY_SHIFT:
 		calibration.set_step(key.pressed)
@@ -119,7 +154,7 @@ func handle_key(key: InputEventKey) -> bool:
 		KEY_C, KEY_ENTER, KEY_KP_ENTER:
 			stop()
 		KEY_ESCAPE:
-			calibration.cancel()
+			calibration.cancel_view()
 		KEY_T:
 			calibration.toggle_rotation()
 		KEY_HOME:
@@ -134,6 +169,8 @@ func handle_key(key: InputEventKey) -> bool:
 			calibration.toggle_align(_trapezoid())
 		KEY_Z:
 			calibration.undo_align()
+		KEY_M:
+			calibration.start_manual()
 	return true
 
 
@@ -141,16 +178,24 @@ func _refresh() -> void:
 	_mat_window.canvas_transform = calibration.projection_transform()
 	_save_button.position = calibration.projection_transform().affine_inverse() * Vector2(1180, 970)
 	_save_button.rotation = PI if mapping.rotate_180 else 0.0
+	_save_button.visible = calibration.view == MatCalibration.View.EDIT
 	panel.refresh()
 
 
 func _on_calibration_finished(saved: bool) -> void:
+	link.cancel()
+	tracker.close()
 	active = false
 	panel.refresh()
 	_mat_window.canvas_transform = calibration.projection_transform()
 	_mat_view.visible = true
 	_touch_window.grab_focus.call_deferred()
 	finished.emit(saved, saved and mapping.shared_saved)
+
+
+func _exit_tree() -> void:
+	link.cancel()
+	tracker.close()
 
 
 func _trapezoid() -> bool:

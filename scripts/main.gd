@@ -1,7 +1,7 @@
 extends Node
 ## 런처의 시작점. 창 3개를 만들고, F2 / F10 / F11 키를 처리해요.
 ##   1번 창 = 매트(프로젝터)   2번 창 = 큰 모니터(맨 처음 창)   3번 창 = 터치 모니터
-## 런처는 볼트래커(TCP 9000)에 연결하지 않아요.
+## C 보정 중에만 볼트래커에 연결해요.
 
 const TEST_SIZE := Vector2i(420, 236)
 const SCREEN_CHECK_SECONDS := 2.0   ## 모니터를 꽂거나 뺐는지 보는 주기
@@ -95,7 +95,7 @@ func _start_with_fanfare(info: GameInfo) -> void:
 	touch.show_notice("%s 시작!" % info.game_name, 1.6, true)
 	await get_tree().create_timer(clampf(Fx.audio.length_of("fanfare"), 0.8, 1.6)).timeout
 	_starting = false
-	if not runner.is_running():
+	if not runner.is_running() and not mat_calib.active:
 		runner.launch(info)
 
 
@@ -453,6 +453,7 @@ func _on_mat_calib_finished(saved: bool, saved_to_shared: bool) -> void:
 		var stored_circle = mapping.custom_start if mapping.custom_start.z > 0.0 else null
 		var local_saved: bool = (SettingsStore.get_value("mat", "corners", null) == mapping.corners
 			and SettingsStore.get_value("mat", "start_circle", null) == stored_circle
+			and SettingsStore.get_value("mat", "marker_inset_mm", 0.0) == mapping.marker_inset_mm
 			and SettingsStore.get_value("display", "mat_rotate", null) == mapping.rotate_180)
 		if not local_saved:
 			text = "매트 맞춤을 저장하지 못했어요"

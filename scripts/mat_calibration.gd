@@ -27,6 +27,18 @@ signal mode_changed
 signal align_pressed
 
 enum Mode { BALL, HOLES, CORNERS }
+enum View { EDIT, MANUAL, AUTO, LINK }
+
+var link_on := false
+var link_points := {}
+var link_show: Array[int] = []
+var link_token := 0
+var drawn_token := -1
+var _previous_z := 0
+
+const MARKER_RADIUS_MM := MatMarkers.DOT_MM / 2.0
+const PHASE_SECONDS := 0.5
+const POINT_SEQUENCE := [0, 1, 0, 2, 0, 3, 0, 4, 0]
 
 const HANDLE_RADIUS := 26.0
 const NAMES := ["1 왼쪽 위", "2 오른쪽 위", "3 오른쪽 아래", "4 왼쪽 아래"]
@@ -37,6 +49,15 @@ const MOVED_WEIGHT := 20.0
 var mapping: MatMapping
 var active := false
 var mode := Mode.CORNERS
+var view := View.EDIT
+var lit_number := 0
+## -1 = 네 점과 숫자, 0 = 모두 끔, 1~4 = 한 점만
+var manual_number := -1
+var _previous_view := View.EDIT
+var _phase := 0
+var _phase_drawn := false
+var _phase_presented := false
+var _phase_elapsed := 0.0
 var selected := 0
 var step_pixels := 1
 const CENTER_TARGET := -1
@@ -52,6 +73,7 @@ var _moved: Array[bool] = []
 ## 공 맞추기: 앞의 4개는 매트 모서리(보이지 않는 받침점), 그 뒤가 공 점이에요
 const BALL_ANCHORS := 4
 var _dragging := -1
+var _handle_grab := Vector2.ZERO
 ## 출발 원을 끄는 중인지: "" / "move" / "size"
 var _circle_drag := ""
 ## 옮길 때 잡은 자리와 원 가운데의 차이 (mm)
@@ -68,6 +90,8 @@ var _align_button := Button.new()
 func _ready() -> void:
 	visible = false
 	z_index = 20
+	set_process(false)
+	RenderingServer.frame_post_draw.connect(_on_frame_drawn)
 	# 화면의 "자동 정렬" 버튼 (마우스로 점을 맞추다가 바로 누를 수 있게 매트 아래 가운데에 둬요)
 	_align_button.position = Vector2(760, 950)
 	_align_button.size = Vector2(400, 66)
@@ -80,9 +104,15 @@ func _ready() -> void:
 
 ## 맞추기 시작: 홀컵을 받았으면 홀컵 맞추기, 아니면 공 맞추기
 func begin(map: MatMapping) -> void:
+	if mapping != null and mapping.changed.is_connected(_on_mapping_changed):
+		mapping.changed.disconnect(_on_mapping_changed)
+	_stop_sequence()
 	mapping = map
 	_original = {"corners": map.corners.duplicate(), "start": map.custom_start,
-		"rotated": map.rotate_180, "calibrated": map.calibrated}
+		"rotated": map.rotate_180, "calibrated": map.calibrated, "marker_inset_mm": map.marker_inset_mm}
+	view = View.EDIT
+	manual_number = -1
+	mapping.changed.connect(_on_mapping_changed)
 	# 연결 중 HELLO가 들어와도 편집한 모서리를 기본값으로 바꾸지 않아요.
 	mapping.calibrated = true
 	_circle_drag = ""
@@ -98,7 +128,7 @@ func has_holes() -> bool:
 
 ## Tab 키: 모서리 + 공 맞추기 ↔ 홀컵 맞추기 (볼트래커가 홀컵 자리를 보내 줬을 때만)
 func toggle_mode() -> void:
-	if not active:
+	if not active or view != View.EDIT:
 		return
 	match mode:
 		Mode.CORNERS: _start_mode(Mode.BALL)
@@ -142,7 +172,7 @@ func _add_handle(mm: Vector2) -> void:
 
 ## 볼트래커가 공이 멈췄다고 알려 줬어요 (main 이 불러요). 공 맞추기면 점을 하나 더해요.
 func add_ball_stop(mm: Vector2) -> void:
-	if not active or mode != Mode.BALL or mm.x < 0:
+	if not active or view != View.EDIT or mode != Mode.BALL or mm.x < 0:
 		return
 	_add_handle(mm)
 	_number_order.append(_points.size() - 1)
@@ -170,24 +200,33 @@ func _fit() -> bool:
 
 ## 맞추기 끝: 저장하고 방송해요.
 func end() -> void:
-	if not active:
+	if not active or link_on or view == View.AUTO or (view == View.MANUAL and manual_number != -1):
 		return
 	SettingsStore.set_values("display", {"mat_rotate": mapping.rotate_180, "mat_full_window": mapping.full_window})
-	mapping.save()
+	# 여백만 바꾼 경우 공용 파일의 원래 해상도와 모서리 소수점까지 유지해요.
+	var inset_only: bool = (mapping.marker_inset_mm != _original.marker_inset_mm
+		and mapping.corners == _original.corners
+		and mapping.custom_start == _original.start
+		and mapping.rotate_180 == _original.rotated)
+	mapping.save(inset_only)
 	_close(true)
 
 
 func cancel() -> void:
-	if not active:
+	if not active or link_on:
 		return
 	mapping.custom_start = _original.start
 	mapping.rotate_180 = _original.rotated
 	mapping.calibrated = _original.calibrated
+	mapping.marker_inset_mm = _original.marker_inset_mm
 	mapping.set_corners(_original.corners)
 	_close(false)
 
 
 func _close(saved: bool) -> void:
+	_stop_sequence()
+	view = View.EDIT
+	mapping.changed.disconnect(_on_mapping_changed)
 	active = false
 	visible = false
 	_dragging = -1
@@ -218,7 +257,7 @@ func remove_last() -> void:
 
 ## 자동 정렬을 할 수 있는 화면인지 (빨간 점이 있는 방법만)
 func can_align() -> bool:
-	return active and mode != Mode.HOLES
+	return active and mode != Mode.HOLES and view == View.EDIT
 
 
 func can_undo_align() -> bool:
@@ -261,7 +300,7 @@ func align(allow_trapezoid := false) -> void:
 
 ## Z 키: 마지막 자동 정렬 전으로 되돌려요. (정렬 뒤에 마우스로 고친 것도 같이 되돌아가요)
 func undo_align() -> void:
-	if not active or not can_undo_align():
+	if not active or view != View.EDIT or not can_undo_align():
 		return
 	_points = PackedVector2Array(_before_align.points)
 	_mm = _before_align.mm
@@ -287,8 +326,8 @@ func _edited() -> void:
 
 
 func _refresh_align_button() -> void:
-	_align_button.text = "정렬 전으로 (A / Z)" if _just_aligned else "자동 정렬 (A)"
-	_align_button.visible = mode != Mode.HOLES
+	_align_button.text = "펴기 전으로 (A / Z)" if _just_aligned else "반듯하게 펴기 (A)"
+	_align_button.visible = mode != Mode.HOLES and view == View.EDIT
 	if mapping != null:
 		_align_button.position = projection_transform().affine_inverse() * Vector2(760, 970)
 		_align_button.rotation = PI if mapping.rotate_180 else 0.0
@@ -296,7 +335,7 @@ func _refresh_align_button() -> void:
 
 ## 손잡이를 끌어 옮겨요. (마우스)
 func drag_handle(index: int, pixel: Vector2) -> void:
-	if index < 0 or index >= _points.size():
+	if view != View.EDIT or index < 0 or index >= _points.size():
 		return
 	selected = index
 	var before := _points[index]
@@ -351,13 +390,14 @@ func drag_circle(pixel: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not active:
+	if not active or view != View.EDIT:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var point: Vector2 = get_canvas_transform().affine_inverse() * event.position
 		if event.pressed:
 			_dragging = _nearest_handle(point)
 			if _dragging != -1:
+				_handle_grab = _points[_dragging] - point
 				selected = _dragging
 				queue_redraw()
 				mode_changed.emit()
@@ -368,7 +408,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_circle_drag = ""
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _dragging != -1:
-		drag_handle(_dragging, get_canvas_transform().affine_inverse() * event.position)
+		drag_handle(_dragging, get_canvas_transform().affine_inverse() * event.position + _handle_grab)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _circle_drag != "":
 		drag_circle(get_canvas_transform().affine_inverse() * event.position)
@@ -380,6 +420,11 @@ func _nearest_handle(point: Vector2) -> int:
 	var best_dist := HANDLE_RADIUS * 3
 	for i in range(_points.size()):
 		var d := point.distance_to(_points[i])
+		if mode == Mode.CORNERS:
+			var transform := projection_transform()
+			var area := Rect2(Vector2.ZERO, mapping.picture_size)
+			var badge := _corner_badge(i, transform * _points[i], 23.0 if i == selected else 18.0, area)
+			d = minf(d, (transform * point).distance_to(badge))
 		if d < best_dist:
 			best = i
 			best_dist = d
@@ -411,12 +456,18 @@ func _update_numbers() -> void:
 			_number_order.append(i)
 
 
+func corner_order() -> Array[int]:
+	return _number_order.slice(0, 4)
+
+
 func select_number(number: int) -> void:
 	if number >= 1 and number <= _number_order.size():
 		select_target(_number_order[number - 1])
 
 
 func select_target(target: int) -> void:
+	if view != View.EDIT:
+		return
 	if target == CENTER_TARGET or target == RADIUS_TARGET or target in _number_order:
 		selected = target
 		queue_redraw()
@@ -443,6 +494,8 @@ func target_name(target: int) -> String:
 
 
 func set_step(fast: bool) -> void:
+	if view != View.EDIT:
+		return
 	var amount := 10 if fast else 1
 	if step_pixels != amount:
 		step_pixels = amount
@@ -450,6 +503,8 @@ func set_step(fast: bool) -> void:
 
 
 func move_selected(direction: Vector2) -> void:
+	if view != View.EDIT:
+		return
 	var delta := projection_transform().affine_inverse().basis_xform(direction * step_pixels)
 	if selected >= 0:
 		drag_handle(selected, _points[selected] + delta)
@@ -470,6 +525,8 @@ func move_selected(direction: Vector2) -> void:
 
 
 func toggle_rotation() -> void:
+	if view == View.AUTO or (view == View.MANUAL and manual_number != -1):
+		return
 	mapping.rotate_180 = not mapping.rotate_180
 	_update_numbers()  # 같은 원본 손잡이를 계속 선택하고, 화면 번호만 새 방향으로 표시해요.
 	_refresh_align_button()
@@ -477,21 +534,284 @@ func toggle_rotation() -> void:
 	mode_changed.emit()
 
 
+func _on_mapping_changed() -> void:
+	queue_redraw()
+	mode_changed.emit()
+
+
+func set_marker_inset(value: float) -> void:
+	if active and view != View.AUTO:
+		mapping.marker_inset_mm = MatMapping.read_marker_inset(value)
+		queue_redraw()
+		mode_changed.emit()
+
+
+func start_manual() -> void:
+	if active and mode == Mode.CORNERS and view != View.AUTO:
+		manual_number = -1
+		_set_view(View.MANUAL)
+
+
+func show_marker(number: int) -> void:
+	if active and view == View.MANUAL and number >= 0 and number <= 4:
+		manual_number = number
+		queue_redraw()
+		mode_changed.emit()
+
+
+func start_auto() -> void:
+	if not active or view not in [View.EDIT, View.MANUAL] or mode != Mode.CORNERS:
+		return
+	_previous_view = view
+	_phase = 0
+	_set_phase()
+	_set_view(View.AUTO)
+	set_process(true)
+
+
+## 엔진에는 프로젝터에서 보이는 번호 순서대로 점의 위치를 알려 줘요.
+func begin_link() -> Dictionary:
+	if not active or view != View.EDIT or mode != Mode.CORNERS or _number_order.size() < 4:
+		return {}
+	link_points = {}
+	var order := corner_order()
+	for i in range(4):
+		link_points[i + 1] = MatMarkers.inside(order[i], mapping.mat_mm, Vector2(MatMarkers.MARKER_INSET_X_MM, MatMarkers.MARKER_INSET_Y_MM))
+	link_on = true
+	_previous_z = z_index
+	_set_view(View.LINK)
+	z_index = 100
+	_refresh_align_button()
+	drawn_token = -1
+	show_link([], 0)  # 0 = 시작 전 검은 화면. SHOW 의 번호표는 1부터라서 헷갈리지 않아요
+	return link_points.duplicate()
+
+
+## on 에 있는 점만 켜요. 다 그리면 drawn_token 이 token 이 돼요.
+func show_link(on: Array[int], token: int) -> void:
+	if not link_on:
+		return
+	link_show = on.duplicate()
+	link_token = token
+	queue_redraw()
+	mode_changed.emit()
+
+
+## 끝: 편집하던 정렬 화면 그대로 돌아가요.
+func end_link() -> void:
+	if not link_on:
+		return
+	link_on = false
+	view = View.EDIT
+	drawn_token = -1
+	link_show = []
+	z_index = _previous_z
+	_refresh_align_button()
+	queue_redraw()
+	mode_changed.emit()
+
+
+## 매트 창이 정말 그려지고 있는지 (숨겼거나 최소화했으면 false)
+func link_visible() -> bool:
+	return link_on and is_visible_in_tree() and get_window().visible and get_window().mode != Window.MODE_MINIMIZED
+
+
+## 프로젝터 그림 밖으로 잘리는 점 안내 (없으면 "")
+func link_warning() -> String:
+	var clipped: Array[String] = []
+	for number in link_points:
+		if MatMarkers.dot_clipped_at(mapping, link_points[number]):
+			clipped.append(str(number))
+	return "" if clipped.is_empty() else "⚠ %s번 흰 점이 화면 밖으로 잘려요" % ", ".join(clipped)
+
+
+## Esc는 점등/수동 화면을 먼저 닫고, 편집 화면에서는 보정 전체를 취소해요.
+func cancel_view() -> void:
+	if view == View.AUTO:
+		_stop_sequence()
+		_set_view(_previous_view)
+	elif view == View.MANUAL:
+		_set_view(View.EDIT)
+	else:
+		cancel()
+
+
+func _set_view(next: View) -> void:
+	view = next
+	_dragging = -1
+	_circle_drag = ""
+	_refresh_align_button()
+	queue_redraw()
+	mode_changed.emit()
+
+
+func _set_phase() -> void:
+	lit_number = POINT_SEQUENCE[_phase]
+	_phase_elapsed = 0.0
+	_phase_drawn = false
+	_phase_presented = false
+	queue_redraw()
+
+
+func _on_frame_drawn() -> void:
+	if view == View.AUTO and _phase_drawn:
+		_phase_presented = true
+
+
+func _process(delta: float) -> void:
+	if view != View.AUTO:
+		return
+	# 실제 창에서는 그린 프레임이 화면에 제출된 뒤에만 점등 시간을 세어요.
+	# 헤드리스 시험에서는 렌더러가 없으므로 한 프레임 기다리는 것으로 대신해요.
+	if not _phase_presented:
+		if DisplayServer.get_name() == "headless":
+			_phase_presented = true
+		return
+	_phase_elapsed += delta
+	if _phase_elapsed < PHASE_SECONDS:
+		return
+	if _phase == POINT_SEQUENCE.size() - 1:
+		cancel_view()
+	else:
+		_phase += 1
+		_set_phase()
+		mode_changed.emit()
+
+
+func _stop_sequence() -> void:
+	set_process(false)
+	lit_number = 0
+	_phase_presented = false
+	_phase_drawn = false
+
+
+## 편집 화면은 격자 끝점, M 시험 화면은 공용 여백을 써요. 엔진은 link_points만 써요.
+func marker_inset() -> float:
+	return 0.0 if view == View.EDIT else mapping.marker_inset_mm
+
+
+func marker_center_mm(index: int) -> Vector2:
+	return MatMarkers.dot_mm(index, mapping.mat_mm, marker_inset())
+
+
+func marker_center_pixel(index: int) -> Vector2:
+	if marker_inset() == 0.0:
+		return mapping.corners[index]
+	return mapping.mm_to_pixel(marker_center_mm(index))
+
+
+func marker_rim_mm(index: int) -> PackedVector2Array:
+	var rim := PackedVector2Array()
+	for i in range(96):
+		rim.append(marker_center_mm(index) + Vector2.from_angle(TAU * i / 96.0) * MARKER_RADIUS_MM)
+	return rim
+
+
+func clipped_numbers() -> Array[int]:
+	var numbers: Array[int] = []
+	if mode != Mode.CORNERS:
+		return numbers
+	for number in range(1, 5):
+		if not mapping.circle_fits_picture(marker_center_mm(_number_order[number - 1]), MARKER_RADIUS_MM):
+			numbers.append(number)
+	return numbers
+
+
+func visible_marker_numbers() -> Array[int]:
+	var numbers: Array[int] = []
+	if view == View.AUTO:
+		if lit_number > 0:
+			numbers.append(lit_number)
+	elif view == View.MANUAL and manual_number != -1:
+		if manual_number > 0:
+			numbers.append(manual_number)
+	elif mode == Mode.CORNERS:
+		numbers.assign([1, 2, 3, 4])
+	return numbers
+
+
+func _draw_markers(canvas: CanvasItem, project: Callable, mm_pixel: Callable) -> void:
+	var base := projection_transform().affine_inverse() if canvas == self else Transform2D.IDENTITY
+	for number in visible_marker_numbers():
+		var index := _number_order[number - 1]
+		var polygon := PackedVector2Array()
+		for mm in marker_rim_mm(index):
+			polygon.append(mm_pixel.call(mm))
+		canvas.draw_colored_polygon(polygon, Color.WHITE)
+		if view == View.EDIT or (view == View.MANUAL and manual_number == -1):
+			MatMarkers.draw_number(canvas, project, mapping, str(number), number_rect_mm(index, number).get_center(), base)
+
+
+func number_rect_mm(index: int, number: int) -> Rect2:
+	var place := MatMarkers.number_place(mapping, index, str(number), marker_inset())
+	return MatMarkers.number_rect(str(number), place["at"])
+
+
+func _corner_badge(index: int, point: Vector2, radius: float, area: Rect2) -> Vector2:
+	var margin := Vector2.ONE * (radius + 5.0)
+	var badge := point.clamp(area.position + margin, area.end - margin)
+	var scale := area.size / mapping.picture_size
+	var transform := projection_transform()
+	var marker := area.position + (transform * marker_center_pixel(index)) * scale
+	var marker_bounds := Rect2(marker, Vector2.ZERO)
+	for mm in marker_rim_mm(index):
+		marker_bounds = marker_bounds.expand(area.position + (transform * mapping.mm_to_pixel(mm)) * scale)
+	var rect := number_rect_mm(index, _number_order.find(index) + 1)
+	var glyph_bounds := Rect2(area.position + (transform * mapping.mm_to_pixel(rect.position)) * scale, Vector2.ZERO)
+	for mm in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+		glyph_bounds = glyph_bounds.expand(area.position + (transform * mapping.mm_to_pixel(mm)) * scale)
+	# 빨간 손잡이가 흰점이나 큰 번호를 덮으면, 같은 테두리 쪽으로 옮겨 연결선을 그려요.
+	if marker_bounds.grow(radius + 5.0).has_point(badge) or glyph_bounds.grow(radius + 5.0).has_point(badge):
+		var dot_clearance := marker_bounds.grow(radius + 8.0)
+		var number_clearance := glyph_bounds.grow(radius + 8.0)
+		# inset 0에서는 교차점 바로 옆으로만 비켜요. 큰 숫자까지 한꺼번에 피해 멀리 보내지 않아요.
+		var near := badge
+		near.x = dot_clearance.end.x + 1.0 if point.x < area.get_center().x else dot_clearance.position.x - 1.0
+		near = near.clamp(area.position + margin, area.end - margin)
+		if not dot_clearance.has_point(near) and not number_clearance.has_point(near):
+			return near
+		var occupied := marker_bounds.merge(glyph_bounds).grow(radius + 8.0)
+		badge.x = occupied.end.x + 1.0 if point.x < area.get_center().x else occupied.position.x - 1.0
+		badge = badge.clamp(area.position + margin, area.end - margin)
+		if occupied.has_point(badge):
+			badge.y = occupied.end.y if point.y < area.get_center().y else occupied.position.y
+			badge = badge.clamp(area.position + margin, area.end - margin)
+	return badge
+
+
 func _draw() -> void:
 	if not active:
 		return
 	# 창은 이미 회전해 있어요. 글자까지 거꾸로 그리지 않도록 화면 좌표에서 그려요.
 	draw_set_transform_matrix(projection_transform().affine_inverse())
-	draw_surface(self, Rect2(Vector2.ZERO, mapping.picture_size))
+	draw_surface(self, Rect2(Vector2.ZERO, mapping.picture_size), projection_transform().affine_inverse())
+	drawn_token = link_token if link_on else -1
+	if view == View.AUTO:
+		_phase_drawn = true
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## 프로젝터와 제어판 미리보기에서 같은 격자, 원, 번호를 그려요.
-func draw_surface(canvas: CanvasItem, area: Rect2) -> void:
+func draw_surface(canvas: CanvasItem, area: Rect2, base := Transform2D.IDENTITY) -> void:
 	var transform := projection_transform()
 	var scale := area.size / mapping.picture_size
 	var project := func(raw: Vector2) -> Vector2: return area.position + (transform * raw) * scale
 	var mm_pixel := func(mm: Vector2) -> Vector2: return project.call(mapping.mm_to_pixel(mm))
+	# 런처의 로고 그림을 숨긴 동안에도 프로젝터 배경은 검정으로 유지해요.
+	if link_on:
+		canvas.draw_rect(area, Color.BLACK)
+		for number in link_show:
+			MatMarkers.draw_dot_at(canvas, project, mapping, link_points[number])
+		if link_show.size() > 1:  # 수동: 사람이 순서대로 클릭하게 번호도 보여 줘요
+			var order := corner_order()
+			for number in link_show:
+				var place := MatMarkers.number_place_by(mapping, order[number - 1], str(number), link_points[number], mapping.holes)
+				MatMarkers.draw_number(canvas, project, mapping, str(number), place["at"], base)
+		return
+	canvas.draw_rect(area, Color.BLACK)
+	if view != View.EDIT:
+		_draw_markers(canvas, project, mm_pixel)
+		return
 	var white := Color(0.87, 0.95, 0.92)
 	var yellow := Color(1, 0.83, 0.35)
 	for i in range(11):
@@ -527,14 +847,19 @@ func draw_surface(canvas: CanvasItem, area: Rect2) -> void:
 			if _moved[i]:
 				color = Color(0.2, 0.9, 0.3)
 		var point: Vector2 = project.call(_points[i])
-		var radius := 23.0 if i == selected else 18.0
+		# 미리보기에서도 흰 점을 가리지 않게 손잡이를 화면 비율에 맞춰 줄여요.
+		var badge_scale := maxf(0.7, minf(scale.x, scale.y))
+		var radius := (23.0 if i == selected else 18.0) * badge_scale
 		var margin := Vector2.ONE * (radius + 5.0)
 		var badge := point.clamp(area.position + margin, area.end - margin)
+		if mode == Mode.CORNERS:
+			badge = _corner_badge(i, point, radius, area)
 		if not point.is_equal_approx(badge):
 			canvas.draw_line(point, badge, yellow if i == selected else white, 3.0, true)
 		canvas.draw_circle(badge, radius, color)
 		canvas.draw_arc(badge, radius, 0, TAU, 40, yellow if i == selected else white, 7.0 if i == selected else 2.0, true)
-		_label_at(canvas, str(_number_order.find(i) + 1), badge, Color.WHITE, area, 28)
+		_label_at(canvas, str(_number_order.find(i) + 1), badge, Color.WHITE, area, roundi(28 * badge_scale))
+	_draw_markers(canvas, project, mm_pixel)
 
 
 func _label_at(canvas: CanvasItem, label: String, at: Vector2, color: Color, area: Rect2, font_size: int) -> void:
